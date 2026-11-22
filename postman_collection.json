@@ -219,13 +219,18 @@
             }
           ],
           "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{client_token}}",
+                  "type": "string"
+                }
+              ]
+            },
             "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{client_token}}"
-              }
-            ],
+            "header": [],
             "url": {
               "raw": "{{baseUrl}}/appointments/{{appointment_id}}",
               "host": [
@@ -234,6 +239,54 @@
               "path": [
                 "appointments",
                 "{{appointment_id}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Отменить запись (клиент)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус записи обновлён — 200\", () => pm.response.to.have.status(200));\nif (pm.response.code === 200) {\n  const body = pm.response.json();\n  pm.test(\"Запись отменена и ответ соответствует контракту\", () => {\n    pm.expect(body.id).to.eql(Number(pm.collectionVariables.get(\"appointment_id\")));\n    pm.expect(body.status).to.eql(\"cancelled\");\n    pm.expect(body).to.have.all.keys(\"id\", \"client_id\", \"master_service_id\", \"start_time\", \"end_time\", \"price\", \"status\", \"client\", \"master\", \"service\");\n  });\n}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{client_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"cancelled\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/appointments/{{appointment_id}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "appointments",
+                "{{appointment_id}}",
+                "status"
               ]
             }
           },

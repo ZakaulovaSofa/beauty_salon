@@ -4,6 +4,7 @@ import {
   Controller,
   Get,
   Post,
+  Patch,
   Param,
   Query,
 } from '@nestjs/common';
@@ -35,6 +36,7 @@ import { AppointmentResponseDto } from './dto/appointment-response.dto.js';
 import { CreateAppointmentDto } from './dto/create-appointment.dto.js';
 import { ListAppointmentsQueryDto } from './dto/list-appointments-query.dto.js';
 import { AppointmentIdParamDto } from './dto/appointment-id-param.dto.js';
+import { SetAppointmentStatusDto } from './dto/set-appointment-status.dto.js';
 import { AppointmentsService } from './appointments.service.js';
 
 @ApiTags('Записи')
@@ -129,6 +131,46 @@ export class AppointmentsController {
     if (Object.keys(query).length > 0)
       throw new BadRequestException('Query-параметры не поддерживаются');
     return this.appointments.findOne(id, user);
+  }
+
+  @Patch(':id/status')
+  @Roles(Role.CLIENT, Role.ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Отменить или завершить запись' })
+  @ApiParam({
+    name: 'id',
+    description: 'Идентификатор записи',
+    schema: { type: 'integer', minimum: 1, example: 51 },
+  })
+  @ApiBody({ type: SetAppointmentStatusDto })
+  @ApiOkResponse({
+    description:
+      'Статус установлен или повторно запрошен текущий конечный статус',
+    type: AppointmentResponseDto,
+  })
+  @ApiBadRequestResponse({
+    description: 'Неверный id, JSON или переданы query-параметры',
+  })
+  @ApiUnauthorizedResponse({ description: 'Ошибка аутентификации' })
+  @ApiForbiddenResponse({
+    description:
+      'Мастер не может менять статус; завершать запись может только администратор',
+  })
+  @ApiNotFoundResponse({
+    description: 'Запись отсутствует или недоступна клиенту',
+  })
+  @ApiConflictResponse({
+    description: 'Недопустимый переход или действие вне допустимого времени',
+  })
+  updateStatus(
+    @Param() { id }: AppointmentIdParamDto,
+    @Body() dto: SetAppointmentStatusDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: Record<string, unknown>,
+  ): Promise<AppointmentResponseDto> {
+    if (Object.keys(query).length > 0)
+      throw new BadRequestException('Query-параметры не поддерживаются');
+    return this.appointments.updateStatus(id, dto, user);
   }
 
   @Post()

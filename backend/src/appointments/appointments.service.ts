@@ -22,6 +22,7 @@ import { Appointment } from './models/appointment.model.js';
 import { CreateAppointmentDto } from './dto/create-appointment.dto.js';
 import { AppointmentResponseDto } from './dto/appointment-response.dto.js';
 import { ListAppointmentsQueryDto } from './dto/list-appointments-query.dto.js';
+import { SetAppointmentStatusDto } from './dto/set-appointment-status.dto.js';
 
 const SALON_OFFSET_MINUTES = 8 * 60;
 const MINUTE_MS = 60_000;
@@ -244,9 +245,181 @@ export class AppointmentsService {
     const permitted =
       user.role === Role.ADMIN ||
       (user.role === Role.CLIENT && item.clientId === user.id) ||
-      (user.role === Role.MASTER && item.masterService.master.userId === user.id);
+      (user.role === Role.MASTER &&
+        item.masterService.master.userId === user.id);
     if (!permitted) throw new NotFoundException('Запись не найдена');
 
+    return {
+      id: item.id,
+      client_id: item.clientId,
+      master_service_id: item.masterServiceId,
+      start_time: this.toSalonIso(item.startTime),
+      end_time: this.toSalonIso(item.endTime),
+      price: item.price,
+      status: item.status,
+      client: {
+        id: item.client.id,
+        first_name: item.client.firstName,
+        last_name: item.client.lastName,
+      },
+      master: {
+        id: item.masterService.master.id,
+        first_name: item.masterService.master.user.firstName,
+        last_name: item.masterService.master.user.lastName,
+      },
+      service: {
+        id: item.masterService.service.id,
+        name: item.masterService.service.name,
+      },
+    };
+  }
+
+  async updateStatus(
+    id: number,
+    dto: SetAppointmentStatusDto,
+    authenticatedUser: AuthenticatedUser,
+  ): Promise<AppointmentResponseDto> {
+    // The master lock is shared with booking creation so cancellation/completion
+    // and a new booking cannot make conflicting availability decisions.
+    const snapshot = await this.appointments.findByPk(id, {
+      include: [
+        {
+          model: MasterService,
+          as: 'masterService',
+          attributes: ['masterId'],
+          required: true,
+        },
+      ],
+    });
+    if (!snapshot) throw new NotFoundException('Запись не найдена');
+    const snapshotWithLink = snapshot as Appointment & {
+      masterService: MasterService;
+    };
+
+    return this.sequelize.transaction(async (transaction) => {
+      const master = await this.masters.findByPk(
+        snapshotWithLink.masterService.masterId,
+        {
+          transaction,
+          lock: transaction.LOCK.UPDATE,
+        },
+      );
+      if (!master) throw new NotFoundException('Запись не найдена');
+
+      const actor = await this.users.findByPk(authenticatedUser.id, {
+        attributes: ['id', 'role'],
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+      if (!actor) throw new NotFoundException('Запись не найдена');
+
+      const row = await this.appointments.findByPk(id, {
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+        include: [
+          {
+            model: User,
+            as: 'client',
+            attributes: ['id', 'firstName', 'lastName'],
+            required: true,
+          },
+          {
+            model: MasterService,
+            as: 'masterService',
+            attributes: ['id', 'masterId'],
+            required: true,
+            include: [
+              {
+                model: Master,
+                as: 'master',
+                attributes: ['id', 'userId'],
+                required: true,
+                include: [
+                  {
+                    model: User,
+                    as: 'user',
+                    attributes: ['id', 'firstName', 'lastName'],
+                    required: true,
+                  },
+                ],
+              },
+              {
+                model: Service,
+                as: 'service',
+                attributes: ['id', 'name'],
+                required: true,
+              },
+            ],
+          },
+        ],
+      });
+      if (!row) throw new NotFoundException('Запись не найдена');
+
+      const item = row as Appointment & {
+        client: User;
+        masterService: MasterService & {
+          master: Master & { user: User };
+          service: Service;
+        };
+      };
+      if (item.masterService.master.id !== master.id) {
+        throw new NotFoundException('Запись не найдена');
+      }
+      if (actor.role === Role.MASTER) {
+        throw new ForbiddenException('Мастер не может изменять статус записи');
+      }
+      if (actor.role === Role.CLIENT && item.clientId !== actor.id) {
+        throw new NotFoundException('Запись не найдена');
+      }
+      if (actor.role !== Role.CLIENT && actor.role !== Role.ADMIN) {
+        throw new ForbiddenException('Недостаточно прав для изменения статуса');
+      }
+      if (
+        dto.status === AppointmentStatus.COMPLETED &&
+        actor.role !== Role.ADMIN
+      ) {
+        throw new ForbiddenException(
+          'Только администратор может завершить запись',
+        );
+      }
+
+      const now = Date.now();
+      if (item.status === dto.status) {
+        return this.toAppointmentResponse(item);
+      }
+      if (item.status !== AppointmentStatus.PLANNED) {
+        throw new ConflictException('Из конечного статуса переход невозможен');
+      }
+      if (dto.status === AppointmentStatus.CANCELLED) {
+        if (actor.role === Role.CLIENT && now >= item.startTime.getTime()) {
+          throw new ConflictException(
+            'Клиент может отменить запись только до начала',
+          );
+        }
+      } else if (now < item.endTime.getTime()) {
+        throw new ConflictException(
+          'Завершить запись можно не раньше времени окончания',
+        );
+      }
+
+      await item.update(
+        { status: dto.status },
+        { fields: ['status'], transaction },
+      );
+      item.status = dto.status;
+      return this.toAppointmentResponse(item);
+    });
+  }
+
+  private toAppointmentResponse(
+    item: Appointment & {
+      client: User;
+      masterService: MasterService & {
+        master: Master & { user: User };
+        service: Service;
+      };
+    },
+  ): AppointmentResponseDto {
     return {
       id: item.id,
       client_id: item.clientId,
