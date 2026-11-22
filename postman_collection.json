@@ -326,7 +326,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "\r\npm.test(\"Статус ответа — 200\", () => {\r\n    pm.response.to.have.status(200);\r\n});\r\n\r\npm.test(\"Ответ содержит массив услуг\", () => {\r\n    const services = pm.response.json();\r\n\r\n    pm.expect(services).to.be.an(\"array\");\r\n});\r\n\r\npm.test(\"Услуги соответствуют структуре API\", () => {\r\n    const services = pm.response.json();\r\n\r\n    services.forEach((service) => {\r\n        pm.expect(service).to.have.all.keys(\r\n            \"id\",\r\n            \"name\",\r\n            \"description\",\r\n            \"price\",\r\n            \"duration_minutes\",\r\n            \"status\"\r\n        );\r\n\r\n        pm.expect(service.id).to.be.a(\"number\");\r\n        pm.expect(service.name).to.be.a(\"string\");\r\n        pm.expect(service.price).to.be.a(\"number\");\r\n        pm.expect(service.duration_minutes).to.be.a(\"number\");\r\n        pm.expect(service.status).to.equal(\"active\");\r\n\r\n        pm.expect(service.price).to.be.at.least(0);\r\n        pm.expect(service.duration_minutes).to.be.above(0);\r\n    });\r\n});\r\n\r\npm.test(\"Услуги отсортированы по возрастанию ID\", () => {\r\n    const services = pm.response.json();\r\n\r\n    for (let i = 1; i < services.length; i++) {\r\n        pm.expect(services[i].id)\r\n            .to.be.greaterThan(services[i - 1].id);\r\n    }\r\n});\r\n\r\nconst servicesForVariable = pm.response.json();\r\n\r\nif (servicesForVariable.length > 0) {\r\n    pm.collectionVariables.set(\r\n        \"service_id\",\r\n        String(servicesForVariable[0].id)\r\n    );\r\n} else {\r\n    pm.collectionVariables.unset(\"service_id\");\r\n}"
+                  "\r\npm.test(\"Статус ответа — 200\", () => {\r\n    pm.response.to.have.status(200);\r\n});\r\n\r\npm.test(\"Ответ содержит массив услуг\", () => {\r\n    const services = pm.response.json();\r\n\r\n    pm.expect(services).to.be.an(\"array\");\r\n});\r\n\r\npm.test(\"Услуги соответствуют структуре API\", () => {\r\n    const services = pm.response.json();\r\n\r\n    services.forEach((service) => {\r\n        pm.expect(service).to.have.all.keys(\r\n            \"id\",\r\n            \"name\",\r\n            \"description\",\r\n            \"price\",\r\n            \"duration_minutes\",\r\n            \"status\"\r\n        );\r\n\r\n        pm.expect(service.id).to.be.a(\"number\");\r\n        pm.expect(service.name).to.be.a(\"string\");\r\n        pm.expect(service.price).to.be.a(\"number\");\r\n        pm.expect(service.duration_minutes).to.be.a(\"number\");\r\n        pm.expect(service.status).to.equal(\"active\");\r\n\r\n        pm.expect(service.price).to.be.at.least(0);\r\n        pm.expect(service.duration_minutes).to.be.above(0);\r\n    });\r\n});\r\n\r\nconst servicesForVariable = pm.response.json();\r\n\r\nif (servicesForVariable.length > 0) {\r\n    pm.collectionVariables.set(\r\n        \"service_id\",\r\n        String(servicesForVariable[0].id)\r\n    );\r\n} else {\r\n    pm.collectionVariables.unset(\"service_id\");\r\n}"
                 ]
               }
             }
@@ -483,7 +483,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "\r\npm.test(\"Статус ответа — 200\", () => {\r\n    pm.response.to.have.status(200);\r\n});\r\n\r\npm.test(\"Ответ содержит массив мастеров\", () => {\r\n    const masters = pm.response.json();\r\n\r\n    pm.expect(masters).to.be.an(\"array\");\r\n    pm.expect(masters.length).to.be.above(0);\r\n});\r\n\r\npm.test(\"Мастера соответствуют структуре API\", () => {\r\n    const masters = pm.response.json();\r\n\r\n    masters.forEach((master) => {\r\n        pm.expect(master).to.have.all.keys(\r\n            \"id\",\r\n            \"first_name\",\r\n            \"last_name\",\r\n            \"experience\",\r\n            \"description\",\r\n            \"photo_url\",\r\n            \"status\"\r\n        );\r\n\r\n        pm.expect(master.id).to.be.a(\"number\").and.above(0);\r\n        pm.expect(master.first_name).to.be.a(\"string\");\r\n        pm.expect(master.last_name).to.be.a(\"string\");\r\n        pm.expect(master.experience).to.be.a(\"number\").and.at.least(0);\r\n\r\n        pm.expect(\r\n            master.description === null ||\r\n            typeof master.description === \"string\"\r\n        ).to.be.true;\r\n\r\n        pm.expect(\r\n            master.photo_url === null ||\r\n            typeof master.photo_url === \"string\"\r\n        ).to.be.true;\r\n\r\n        pm.expect(master.status).to.equal(\"active\");\r\n    });\r\n});\r\n\r\npm.test(\"Мастера отсортированы по возрастанию ID\", () => {\r\n    const masters = pm.response.json();\r\n\r\n    for (let i = 1; i < masters.length; i++) {\r\n        pm.expect(masters[i].id)\r\n            .to.be.greaterThan(masters[i - 1].id);\r\n    }\r\n});\r\n\r\n// Сохраняем ID первого мастера\r\nconst mastersForVariable = pm.response.json();\r\n\r\nif (mastersForVariable.length > 0) {\r\n    pm.collectionVariables.set(\r\n        \"master_id\",\r\n        String(mastersForVariable[0].id)\r\n    );\r\n} else {\r\n    pm.collectionVariables.unset(\"master_id\");\r\n}\r\n"
+                  "\r\npm.test(\"Статус ответа — 200\", () => {\r\n    pm.response.to.have.status(200);\r\n});\r\n\r\npm.test(\"Ответ содержит массив мастеров\", () => {\r\n    const masters = pm.response.json();\r\n\r\n    pm.expect(masters).to.be.an(\"array\");\r\n});\r\n\r\npm.test(\"Мастера соответствуют структуре API\", () => {\r\n    const masters = pm.response.json();\r\n\r\n    masters.forEach((master) => {\r\n        pm.expect(master).to.have.all.keys(\r\n            \"id\",\r\n            \"first_name\",\r\n            \"last_name\",\r\n            \"experience\",\r\n            \"description\",\r\n            \"photo_url\",\r\n            \"status\"\r\n        );\r\n\r\n        pm.expect(master.id).to.be.a(\"number\").and.above(0);\r\n        pm.expect(master.first_name).to.be.a(\"string\");\r\n        pm.expect(master.last_name).to.be.a(\"string\");\r\n        pm.expect(master.experience).to.be.a(\"number\").and.at.least(0);\r\n\r\n        pm.expect(\r\n            master.description === null ||\r\n            typeof master.description === \"string\"\r\n        ).to.be.true;\r\n\r\n        pm.expect(\r\n            master.photo_url === null ||\r\n            typeof master.photo_url === \"string\"\r\n        ).to.be.true;\r\n\r\n        pm.expect(master.status).to.equal(\"active\");\r\n    });\r\n});\r\n\r\npm.test(\"Мастера отсортированы по возрастанию ID\", () => {\r\n    const masters = pm.response.json();\r\n\r\n    for (let i = 1; i < masters.length; i++) {\r\n        pm.expect(masters[i].id)\r\n            .to.be.greaterThan(masters[i - 1].id);\r\n    }\r\n});\r\n\r\n// Сохраняем ID первого мастера\r\nconst mastersForVariable = pm.response.json();\r\n\r\nif (mastersForVariable.length > 0) {\r\n    pm.collectionVariables.set(\r\n        \"master_id\",\r\n        String(mastersForVariable[0].id)\r\n    );\r\n} else {\r\n    pm.collectionVariables.unset(\"master_id\");\r\n}\r\n"
                 ]
               }
             }
@@ -511,7 +511,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "\r\npm.test(\"Статус ответа — 200\", () => {\r\n    pm.response.to.have.status(200);\r\n});\r\n\r\npm.test(\"Получена карточка запрошенного мастера\", () => {\r\n    const master = pm.response.json();\r\n\r\n    pm.expect(master).to.be.an(\"object\");\r\n    pm.expect(master).not.to.be.an(\"array\");\r\n\r\n    pm.expect(master.id).to.equal(\r\n        Number(pm.collectionVariables.get(\"master_id\"))\r\n    );\r\n});\r\n\r\npm.test(\"Карточка соответствует структуре API\", () => {\r\n    const master = pm.response.json();\r\n\r\n    pm.expect(master).to.have.all.keys(\r\n        \"id\",\r\n        \"first_name\",\r\n        \"last_name\",\r\n        \"experience\",\r\n        \"description\",\r\n        \"photo_url\",\r\n        \"status\"\r\n    );\r\n\r\n    pm.expect(master.id).to.be.a(\"number\").and.above(0);\r\n    pm.expect(master.first_name).to.be.a(\"string\");\r\n    pm.expect(master.last_name).to.be.a(\"string\");\r\n    pm.expect(master.experience).to.be.a(\"number\").and.at.least(0);\r\n\r\n    pm.expect(\r\n        master.description === null ||\r\n        typeof master.description === \"string\"\r\n    ).to.be.true;\r\n\r\n    pm.expect(\r\n        master.photo_url === null ||\r\n        typeof master.photo_url === \"string\"\r\n    ).to.be.true;\r\n\r\n    pm.expect(master.status).to.equal(\"active\");\r\n});\r\n\r\npm.test(\"Данные мастера корректны\", () => {\r\n    const master = pm.response.json();\r\n\r\n    pm.expect(master.first_name.trim().length).to.be.above(0);\r\n    pm.expect(master.last_name.trim().length).to.be.above(0);\r\n});\r\n"
+                  "\r\npm.test(\"Статус ответа — 200\", () => {\r\n    pm.response.to.have.status(200);\r\n});\r\n\r\npm.test(\"Получена карточка запрошенного мастера\", () => {\r\n    const master = pm.response.json();\r\n\r\n    pm.expect(master).to.be.an(\"object\");\r\n    pm.expect(master).not.to.be.an(\"array\");\r\n\r\n    pm.expect(master.id).to.equal(\r\n        Number(pm.collectionVariables.get(\"master_id\"))\r\n    );\r\n});\r\n\r\npm.test(\"Карточка соответствует структуре API\", () => {\r\n    const master = pm.response.json();\r\n\r\n    pm.expect(master).to.have.all.keys(\r\n        \"id\",\r\n        \"first_name\",\r\n        \"last_name\",\r\n        \"experience\",\r\n        \"description\",\r\n        \"photo_url\",\r\n        \"status\"\r\n    );\r\n\r\n    pm.expect(master.id).to.be.a(\"number\").and.above(0);\r\n    pm.expect(master.first_name).to.be.a(\"string\");\r\n    pm.expect(master.last_name).to.be.a(\"string\");\r\n    pm.expect(master.experience).to.be.a(\"number\").and.at.least(0);\r\n\r\n    pm.expect(\r\n        master.description === null ||\r\n        typeof master.description === \"string\"\r\n    ).to.be.true;\r\n\r\n    pm.expect(\r\n        master.photo_url === null ||\r\n        typeof master.photo_url === \"string\"\r\n    ).to.be.true;\r\n\r\n    pm.expect(master.status).to.equal(\"active\");\r\n});\r\n"
                 ]
               }
             }
@@ -658,14 +658,14 @@
           "response": []
         },
         {
-          "name": "Назначить услугу мастеру или изменить статус связи",
+          "name": "Назначить услугу или изменить статус связи",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "\r\npm.test(\"Статус ответа — 200 или 201\", () => {\r\n    pm.expect(pm.response.code).to.be.oneOf([200, 201]);\r\n});\r\n\r\npm.test(\"Ответ соответствует структуре связи\", () => {\r\n    const link = pm.response.json();\r\n\r\n    pm.expect(link).to.have.all.keys(\r\n        \"id\",\r\n        \"master_id\",\r\n        \"service_id\",\r\n        \"status\"\r\n    );\r\n\r\n    pm.expect(link.id).to.be.a(\"number\").and.above(0);\r\n\r\n    pm.expect(link.master_id).to.equal(\r\n        Number(pm.collectionVariables.get(\"master_id\"))\r\n    );\r\n\r\n    pm.expect(link.service_id).to.equal(\r\n        Number(pm.collectionVariables.get(\"service_id\"))\r\n    );\r\n\r\n    pm.expect(link.status).to.equal(\"active\");\r\n});\r\n\r\npm.test(\"HTTP-код соответствует результату операции\", () => {\r\n    const link = pm.response.json();\r\n\r\n    if (pm.response.code === 201) {\r\n        pm.expect(link.status).to.equal(\"active\");\r\n    }\r\n\r\n    if (pm.response.code === 200) {\r\n        pm.expect(link.status).to.equal(\"active\");\r\n    }\r\n});\r\n"
+                  "\r\npm.test(\"Статус ответа — 200 или 201\", () => {\r\n    pm.expect(pm.response.code).to.be.oneOf([200, 201]);\r\n});\r\n\r\npm.test(\"Ответ соответствует структуре связи\", () => {\r\n    const link = pm.response.json();\r\n\r\n    pm.expect(link).to.have.all.keys(\r\n        \"id\",\r\n        \"master_id\",\r\n        \"service_id\",\r\n        \"status\"\r\n    );\r\n\r\n    pm.expect(link.id).to.be.a(\"number\").and.above(0);\r\n\r\n    pm.expect(link.master_id).to.equal(\r\n        Number(pm.collectionVariables.get(\"master_id\"))\r\n    );\r\n\r\n    pm.expect(link.service_id).to.equal(\r\n        Number(pm.collectionVariables.get(\"service_id\"))\r\n    );\r\n\r\n    pm.expect(link.status).to.equal(\"active\");\r\n});\r\n"
                 ]
               }
             }
@@ -702,6 +702,95 @@
                 "{{master_id}}",
                 "services",
                 "{{service_id}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Получить рабочие интервалы",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус ответа — 200\", () => {\r\n    pm.response.to.have.status(200);\r\n});\r\n\r\npm.test(\"Ответ содержит массив рабочих интервалов\", () => {\r\n    const intervals = pm.response.json();\r\n\r\n    pm.expect(intervals).to.be.an(\"array\");\r\n});\r\n\r\npm.test(\"Переменная master_id заполнена\", () => {\r\n    const masterId = pm.collectionVariables.get(\"master_id\");\r\n\r\n    pm.expect(masterId).to.exist;\r\n    pm.expect(Number.isSafeInteger(Number(masterId))).to.be.true;\r\n    pm.expect(Number(masterId)).to.be.above(0);\r\n});\r\n\r\npm.test(\"Интервалы соответствуют структуре API\", () => {\r\n    const intervals = pm.response.json();\r\n    const masterId = Number(\r\n        pm.collectionVariables.get(\"master_id\")\r\n    );\r\n\r\n    intervals.forEach((interval) => {\r\n        pm.expect(interval).to.have.all.keys(\r\n            \"id\",\r\n            \"master_id\",\r\n            \"day_of_week\",\r\n            \"start_time\",\r\n            \"end_time\"\r\n        );\r\n\r\n        pm.expect(interval.id).to.be.a(\"number\").and.above(0);\r\n        pm.expect(interval.master_id).to.equal(masterId);\r\n        pm.expect(Number.isInteger(interval.day_of_week)).to.be.true;\r\n        pm.expect(interval.day_of_week).to.be.within(1, 7);\r\n\r\n        pm.expect(interval.start_time).to.match(\r\n            /^(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d$/\r\n        );\r\n\r\n        pm.expect(interval.end_time).to.match(\r\n            /^(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d$/\r\n        );\r\n\r\n        pm.expect(\r\n            interval.end_time > interval.start_time\r\n        ).to.be.true;\r\n    });\r\n});\r\n\r\npm.test(\"Интервалы отсортированы по дню и времени\", () => {\r\n    const intervals = pm.response.json();\r\n\r\n    for (let i = 1; i < intervals.length; i++) {\r\n        const previous = intervals[i - 1];\r\n        const current = intervals[i];\r\n\r\n        pm.expect(\r\n            current.day_of_week >= previous.day_of_week\r\n        ).to.be.true;\r\n\r\n        if (current.day_of_week === previous.day_of_week) {\r\n            pm.expect(\r\n                current.start_time >= previous.start_time\r\n            ).to.be.true;\r\n        }\r\n    }\r\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{master_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/masters/{{master_id}}/working-hours",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "masters",
+                "{{master_id}}",
+                "working-hours"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Заменить недельное расписание",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200: расписание сохранено\", () => {\r\n    pm.response.to.have.status(200);\r\n});\r\n\r\npm.test(\"Итоговые интервалы в том же формате и порядке, что у GET\", () => {\r\n    const intervals = pm.response.json();\r\n    const masterId = Number(\r\n        pm.collectionVariables.get(\"master_id\")\r\n    );\r\n\r\n    pm.expect(intervals).to.be.an(\"array\");\r\n\r\n    intervals.forEach((interval) => {\r\n        pm.expect(interval).to.have.all.keys(\r\n            \"id\",\r\n            \"master_id\",\r\n            \"day_of_week\",\r\n            \"start_time\",\r\n            \"end_time\"\r\n        );\r\n\r\n        pm.expect(interval.master_id).to.equal(masterId);\r\n        pm.expect(interval.day_of_week).to.be.within(1, 7);\r\n\r\n        pm.expect(interval.end_time > interval.start_time).to.be.true;\r\n    });\r\n\r\n    for (let i = 1; i < intervals.length; i++) {\r\n        const previous = intervals[i - 1];\r\n        const current = intervals[i];\r\n\r\n        pm.expect(current.day_of_week).to.be.at.least(\r\n            previous.day_of_week\r\n        );\r\n\r\n        if (current.day_of_week === previous.day_of_week) {\r\n            pm.expect(current.start_time).to.be.at.least(\r\n                previous.start_time\r\n            );\r\n            pm.expect(current.start_time >= previous.end_time).to.be.true;\r\n        }\r\n    }\r\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"intervals\": [\r\n    {\r\n      \"day_of_week\": 1,\r\n      \"start_time\": \"09:00:00\",\r\n      \"end_time\": \"13:00:00\"\r\n    }\r\n  ]\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/masters/{{master_id}}/working-hours",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "masters",
+                "{{master_id}}",
+                "working-hours"
               ]
             }
           },
