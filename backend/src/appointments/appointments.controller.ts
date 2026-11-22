@@ -1,6 +1,18 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiBearerAuth,
+  ApiBody,
+  ApiConflictResponse,
+  ApiCreatedResponse,
+  ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -9,23 +21,29 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 
+import { Roles } from '../auth/decorators/access.decorators.js';
+import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
+import type { AuthenticatedUser } from '../auth/decorators/current-user.decorator.js';
+import { Role } from '../common/enums/role.enum.js';
 import { OptionalAuth } from '../auth/decorators/access.decorators.js';
 import { AvailabilityQueryDto } from './dto/availability-query.dto.js';
 import { AvailabilityResponseDto } from './dto/availability-response.dto.js';
 import { AvailabilityService } from './availability.service.js';
+import { AppointmentResponseDto } from './dto/appointment-response.dto.js';
+import { CreateAppointmentDto } from './dto/create-appointment.dto.js';
+import { AppointmentsService } from './appointments.service.js';
 
 @ApiTags('Записи')
 @Controller('appointments')
 export class AppointmentsController {
-  constructor(private readonly availability: AvailabilityService) {}
+  constructor(
+    private readonly appointments: AppointmentsService,
+    private readonly availability: AvailabilityService,
+  ) {}
 
   @Get('availability')
   @OptionalAuth()
-  @ApiOperation({
-    summary: 'Получить свободное время мастера',
-    description:
-      'Публичный маршрут. Если передан Bearer-токен, сервер проверяет его действительность.',
-  })
+  @ApiOperation({ summary: 'Получить свободное время мастера' })
   @ApiQuery({
     name: 'master_service_id',
     required: true,
@@ -50,9 +68,38 @@ export class AppointmentsController {
   @ApiNotFoundResponse({
     description: 'Связка отсутствует или недоступна для бронирования',
   })
-  findAvailability(
+  getAvailability(
     @Query() query: AvailabilityQueryDto,
   ): Promise<AvailabilityResponseDto> {
     return this.availability.findSlots(query);
+  }
+
+  @Post()
+  @Roles(Role.CLIENT)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Создать запись' })
+  @ApiBody({ type: CreateAppointmentDto })
+  @ApiCreatedResponse({
+    description: 'Запись создана',
+    type: AppointmentResponseDto,
+  })
+  @ApiBadRequestResponse({
+    description: 'Неверное тело, формат start_time или время уже наступило',
+  })
+  @ApiUnauthorizedResponse({ description: 'Ошибка аутентификации' })
+  @ApiForbiddenResponse({ description: 'Требуется роль клиента' })
+  @ApiNotFoundResponse({ description: 'Связка мастера и услуги не найдена' })
+  @ApiConflictResponse({
+    description:
+      'Комбинация недоступна, слот занят или не соответствует расписанию',
+  })
+  create(
+    @Body() dto: CreateAppointmentDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: Record<string, unknown>,
+  ): Promise<AppointmentResponseDto> {
+    if (Object.keys(query).length > 0)
+      throw new BadRequestException('Query-параметры не поддерживаются');
+    return this.appointments.create(dto, user);
   }
 }
