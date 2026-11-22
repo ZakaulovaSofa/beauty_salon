@@ -21,6 +21,7 @@ import { User } from '../users/models/user.model.js';
 import { Appointment } from './models/appointment.model.js';
 import { CreateAppointmentDto } from './dto/create-appointment.dto.js';
 import { AppointmentResponseDto } from './dto/appointment-response.dto.js';
+import { ListAppointmentsQueryDto } from './dto/list-appointments-query.dto.js';
 
 const SALON_OFFSET_MINUTES = 8 * 60;
 const MINUTE_MS = 60_000;
@@ -185,6 +186,134 @@ export class AppointmentsService {
           last_name: owner.lastName,
         },
         service: { id: service.id, name: service.name },
+      };
+    });
+  }
+
+  async findAll(
+    query: ListAppointmentsQueryDto,
+    user: AuthenticatedUser,
+  ): Promise<AppointmentResponseDto[]> {
+    const isAdmin = user.role === Role.ADMIN;
+    if (
+      !isAdmin &&
+      (query.client_id !== undefined || query.master_id !== undefined)
+    ) {
+      throw new ForbiddenException(
+        'Фильтры client_id и master_id доступны только администратору',
+      );
+    }
+    const from = query.from === undefined ? undefined : new Date(query.from);
+    const to = query.to === undefined ? undefined : new Date(query.to);
+    if (
+      (from && !Number.isFinite(from.getTime())) ||
+      (to && !Number.isFinite(to.getTime()))
+    ) {
+      throw new BadRequestException('Неверная граница времени');
+    }
+    if (from && to && from.getTime() >= to.getTime()) {
+      throw new BadRequestException('Параметр from должен быть раньше to');
+    }
+
+    const where: Record<string, unknown> = {};
+    if (query.status !== undefined) where.status = query.status;
+    if (from || to)
+      where.startTime = {
+        ...(from ? { [Op.gte]: from } : {}),
+        ...(to ? { [Op.lt]: to } : {}),
+      };
+    if (user.role === Role.CLIENT) where.clientId = user.id;
+    if (isAdmin && query.client_id !== undefined)
+      where.clientId = query.client_id;
+
+    let masterId: number | undefined;
+    if (user.role === Role.MASTER) {
+      const profile = await this.masters.findOne({
+        where: { userId: user.id },
+        attributes: ['id'],
+      });
+      if (!profile) return [];
+      masterId = profile.id;
+    } else if (isAdmin && query.master_id !== undefined)
+      masterId = query.master_id;
+
+    const rows = await this.appointments.findAll({
+      where,
+      include: [
+        {
+          model: User,
+          as: 'client',
+          attributes: ['id', 'firstName', 'lastName'],
+          required: true,
+        },
+        {
+          model: MasterService,
+          as: 'masterService',
+          attributes: ['id'],
+          required: true,
+          ...(masterId === undefined ? {} : { where: { masterId } }),
+          include: [
+            {
+              model: Master,
+              as: 'master',
+              attributes: ['id'],
+              required: true,
+              include: [
+                {
+                  model: User,
+                  as: 'user',
+                  attributes: ['id', 'firstName', 'lastName'],
+                  required: true,
+                },
+              ],
+            },
+            {
+              model: Service,
+              as: 'service',
+              attributes: ['id', 'name'],
+              required: true,
+            },
+          ],
+        },
+      ],
+      order: [
+        ['startTime', 'ASC'],
+        ['id', 'ASC'],
+      ],
+      limit: query.limit ?? 20,
+      offset: query.offset ?? 0,
+    });
+
+    return rows.map((row) => {
+      const item = row as Appointment & {
+        client: User;
+        masterService: MasterService & {
+          master: Master & { user: User };
+          service: Service;
+        };
+      };
+      return {
+        id: item.id,
+        client_id: item.clientId,
+        master_service_id: item.masterServiceId,
+        start_time: this.toSalonIso(item.startTime),
+        end_time: this.toSalonIso(item.endTime),
+        price: item.price,
+        status: item.status,
+        client: {
+          id: item.client.id,
+          first_name: item.client.firstName,
+          last_name: item.client.lastName,
+        },
+        master: {
+          id: item.masterService.master.id,
+          first_name: item.masterService.master.user.firstName,
+          last_name: item.masterService.master.user.lastName,
+        },
+        service: {
+          id: item.masterService.service.id,
+          name: item.masterService.service.name,
+        },
       };
     });
   }

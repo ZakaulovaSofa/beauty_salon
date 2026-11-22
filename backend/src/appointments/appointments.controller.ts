@@ -31,6 +31,7 @@ import { AvailabilityResponseDto } from './dto/availability-response.dto.js';
 import { AvailabilityService } from './availability.service.js';
 import { AppointmentResponseDto } from './dto/appointment-response.dto.js';
 import { CreateAppointmentDto } from './dto/create-appointment.dto.js';
+import { ListAppointmentsQueryDto } from './dto/list-appointments-query.dto.js';
 import { AppointmentsService } from './appointments.service.js';
 
 @ApiTags('Записи')
@@ -72,6 +73,28 @@ export class AppointmentsController {
     @Query() query: AvailabilityQueryDto,
   ): Promise<AvailabilityResponseDto> {
     return this.availability.findSlots(query);
+  }
+
+  @Get()
+  @Roles(Role.CLIENT, Role.MASTER, Role.ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Получить список записей' })
+  @ApiOkResponse({
+    description: 'Список записей получен',
+    type: [AppointmentResponseDto],
+  })
+  @ApiBadRequestResponse({
+    description: 'Неверные фильтры, границы времени или пагинация',
+  })
+  @ApiUnauthorizedResponse({ description: 'Ошибка аутентификации' })
+  @ApiForbiddenResponse({
+    description: 'Фильтры client_id и master_id доступны только администратору',
+  })
+  findAll(
+    @Query() query: ListAppointmentsQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<AppointmentResponseDto[]> {
+    return this.appointments.findAll(query, user);
   }
 
   @Post()

@@ -1,10 +1,10 @@
 {
   "info": {
-    "_postman_id": "d9dd02f6-9397-4c7b-a53a-ab69cb86b6d4",
-    "name": "Look&Lock Copy 2",
+    "_postman_id": "e42eea17-9696-4e7d-a988-d59d0de80d51",
+    "name": "Look&Lock Copy 3",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "58885663",
-    "_collection_link": "https://go.postman.co/collection/58885663-d9dd02f6-9397-4c7b-a53a-ab69cb86b6d4?source=collection_link"
+    "_collection_link": "https://go.postman.co/collection/58885663-e42eea17-9696-4e7d-a988-d59d0de80d51?source=collection_link"
   },
   "item": [
     {
@@ -63,17 +63,18 @@
             }
           ],
           "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{client_token}}",
+                  "type": "string"
+                }
+              ]
+            },
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{client_token}}"
-              }
-            ],
+            "header": [],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"master_service_id\": {{master_service_id}},\n  \"start_time\": \"{{appointment_start_time}}\"\n}",
@@ -83,6 +84,115 @@
                 }
               }
             },
+            "url": {
+              "raw": "{{baseUrl}}/appointments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "appointments"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Получить список записей (клиент)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Список записей получен — 200\", () => pm.response.to.have.status(200));\nif (pm.response.code === 200) {\n  const items = pm.response.json();\n  pm.test(\"Ответ — массив записей с нужной структурой и сортировкой\", () => {\n    pm.expect(items).to.be.an(\"array\");\n    items.forEach((item, index) => {\n      pm.expect(item).to.have.all.keys(\"id\", \"client_id\", \"master_service_id\", \"start_time\", \"end_time\", \"price\", \"status\", \"client\", \"master\", \"service\");\n      pm.expect(item.id).to.be.a(\"number\").and.above(0);\n      pm.expect(item.start_time).to.match(/\\+08:00$/);\n      pm.expect(item.end_time).to.match(/\\+08:00$/);\n      pm.expect([\"planned\", \"completed\", \"cancelled\"]).to.include(item.status);\n      pm.expect(item.client).to.have.all.keys(\"id\", \"first_name\", \"last_name\");\n      pm.expect(item.master).to.have.all.keys(\"id\", \"first_name\", \"last_name\");\n      pm.expect(item.service).to.have.all.keys(\"id\", \"name\");\n      if (index > 0) {\n        const previous = items[index - 1];\n        const previousTime = Date.parse(previous.start_time);\n        const currentTime = Date.parse(item.start_time);\n        pm.expect(currentTime > previousTime || (currentTime === previousTime && item.id >= previous.id)).to.be.true;\n      }\n    });\n  });\n}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{client_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/appointments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "appointments"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Получить список записей (master)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Список записей получен — 200\", () => pm.response.to.have.status(200));\nif (pm.response.code === 200) {\n  const items = pm.response.json();\n  pm.test(\"Ответ — массив записей с нужной структурой и сортировкой\", () => {\n    pm.expect(items).to.be.an(\"array\");\n    items.forEach((item, index) => {\n      pm.expect(item).to.have.all.keys(\"id\", \"client_id\", \"master_service_id\", \"start_time\", \"end_time\", \"price\", \"status\", \"client\", \"master\", \"service\");\n      pm.expect(item.id).to.be.a(\"number\").and.above(0);\n      pm.expect(item.start_time).to.match(/\\+08:00$/);\n      pm.expect(item.end_time).to.match(/\\+08:00$/);\n      pm.expect([\"planned\", \"completed\", \"cancelled\"]).to.include(item.status);\n      pm.expect(item.client).to.have.all.keys(\"id\", \"first_name\", \"last_name\");\n      pm.expect(item.master).to.have.all.keys(\"id\", \"first_name\", \"last_name\");\n      pm.expect(item.service).to.have.all.keys(\"id\", \"name\");\n      if (index > 0) {\n        const previous = items[index - 1];\n        const previousTime = Date.parse(previous.start_time);\n        const currentTime = Date.parse(item.start_time);\n        pm.expect(currentTime > previousTime || (currentTime === previousTime && item.id >= previous.id)).to.be.true;\n      }\n    });\n  });\n}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{master_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/appointments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "appointments"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Получить список записей (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Список записей получен — 200\", () => pm.response.to.have.status(200));\nif (pm.response.code === 200) {\n  const items = pm.response.json();\n  pm.test(\"Ответ — массив записей с нужной структурой и сортировкой\", () => {\n    pm.expect(items).to.be.an(\"array\");\n    items.forEach((item, index) => {\n      pm.expect(item).to.have.all.keys(\"id\", \"client_id\", \"master_service_id\", \"start_time\", \"end_time\", \"price\", \"status\", \"client\", \"master\", \"service\");\n      pm.expect(item.id).to.be.a(\"number\").and.above(0);\n      pm.expect(item.start_time).to.match(/\\+08:00$/);\n      pm.expect(item.end_time).to.match(/\\+08:00$/);\n      pm.expect([\"planned\", \"completed\", \"cancelled\"]).to.include(item.status);\n      pm.expect(item.client).to.have.all.keys(\"id\", \"first_name\", \"last_name\");\n      pm.expect(item.master).to.have.all.keys(\"id\", \"first_name\", \"last_name\");\n      pm.expect(item.service).to.have.all.keys(\"id\", \"name\");\n      if (index > 0) {\n        const previous = items[index - 1];\n        const previousTime = Date.parse(previous.start_time);\n        const currentTime = Date.parse(item.start_time);\n        pm.expect(currentTime > previousTime || (currentTime === previousTime && item.id >= previous.id)).to.be.true;\n      }\n    });\n  });\n}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
             "url": {
               "raw": "{{baseUrl}}/appointments",
               "host": [
@@ -923,10 +1033,6 @@
       "value": ""
     },
     {
-      "key": "master_service_id",
-      "value": ""
-    },
-    {
       "key": "availability_date",
       "value": "2027-03-15"
     },
@@ -936,6 +1042,10 @@
     },
     {
       "key": "appointment_id",
+      "value": ""
+    },
+    {
+      "key": "master_service_id",
       "value": ""
     }
   ]
