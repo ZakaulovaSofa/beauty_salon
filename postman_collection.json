@@ -1,12 +1,56 @@
 {
   "info": {
-    "_postman_id": "19431556-c061-4fc6-a6ab-bf03d61c4871",
-    "name": "Look&Lock",
+    "_postman_id": "d9dd02f6-9397-4c7b-a53a-ab69cb86b6d4",
+    "name": "Look&Lock Copy 2",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "_exporter_id": "60187168",
-    "_collection_link": "https://go.postman.co/collection/60187168-19431556-c061-4fc6-a6ab-bf03d61c4871?source=collection_link"
+    "_exporter_id": "58885663",
+    "_collection_link": "https://go.postman.co/collection/58885663-d9dd02f6-9397-4c7b-a53a-ab69cb86b6d4?source=collection_link"
   },
   "item": [
+    {
+      "name": "Записи",
+      "item": [
+        {
+          "name": "Получить свободное время",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Свободные слоты получены — 200\", () => pm.response.to.have.status(200));\nif (pm.response.code === 200) {\n  const body = pm.response.json();\n  pm.test(\"Ответ соответствует контракту и отсортирован\", () => {\n    pm.expect(body.master_service_id).to.eql(Number(pm.collectionVariables.get(\"master_service_id\")));\n    pm.expect(body.date).to.eql(pm.collectionVariables.get(\"availability_date\"));\n    pm.expect(body.slots).to.be.an(\"array\");\n    const starts = body.slots.map((slot) => Date.parse(slot.start_time));\n    pm.expect(starts).to.eql([...starts].sort((a, b) => a - b));\n    body.slots.forEach((slot) => {\n      pm.expect(slot.start_time).to.match(/\\+08:00$/);\n      pm.expect(slot.end_time).to.match(/\\+08:00$/);\n      pm.expect(Date.parse(slot.end_time)).to.be.greaterThan(Date.parse(slot.start_time));\n    });\n  });\n}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/appointments/availability?master_service_id={{master_service_id}}&date={{availability_date}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "appointments",
+                "availability"
+              ],
+              "query": [
+                {
+                  "key": "master_service_id",
+                  "value": "{{master_service_id}}"
+                },
+                {
+                  "key": "date",
+                  "value": "{{availability_date}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
     {
       "name": "Аутентификация",
       "item": [
@@ -635,7 +679,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "\r\npm.test(\"Статус ответа — 200\", () => {\r\n    pm.response.to.have.status(200);\r\n});\r\n\r\npm.test(\"Ответ содержит массив услуг мастера\", () => {\r\n    const services = pm.response.json();\r\n\r\n    pm.expect(services).to.be.an(\"array\");\r\n});\r\n\r\npm.test(\"Связи мастера соответствуют структуре API\", () => {\r\n    const services = pm.response.json();\r\n    const masterId = Number(\r\n        pm.collectionVariables.get(\"master_id\")\r\n    );\r\n\r\n    services.forEach((item) => {\r\n        pm.expect(item).to.have.all.keys(\r\n            \"id\",\r\n            \"master_id\",\r\n            \"service_id\",\r\n            \"status\",\r\n            \"service\"\r\n        );\r\n\r\n        pm.expect(item.master_id).to.equal(masterId);\r\n        pm.expect(item.id).to.be.a(\"number\").and.above(0);\r\n        pm.expect(item.service_id).to.be.a(\"number\").and.above(0);\r\n        pm.expect(item.status).to.equal(\"active\");\r\n    });\r\n});\r\n\r\npm.test(\"Вложенная информация об услуге соответствует API\", () => {\r\n    const services = pm.response.json();\r\n\r\n    services.forEach((item) => {\r\n        const service = item.service;\r\n\r\n        pm.expect(service).to.be.an(\"object\");\r\n\r\n        pm.expect(service).to.have.all.keys(\r\n            \"id\",\r\n            \"name\",\r\n            \"description\",\r\n            \"price\",\r\n            \"duration_minutes\",\r\n            \"status\"\r\n        );\r\n\r\n        pm.expect(service.id).to.equal(item.service_id);\r\n        pm.expect(service.name).to.be.a(\"string\");\r\n\r\n        pm.expect(\r\n            service.description === null ||\r\n            typeof service.description === \"string\"\r\n        ).to.be.true;\r\n\r\n        pm.expect(service.price).to.be.a(\"number\").and.at.least(0);\r\n        pm.expect(service.duration_minutes).to.be.above(0);\r\n        pm.expect(service.status).to.equal(\"active\");\r\n    });\r\n});\r\n"
+                  "\r\npm.test(\"Статус ответа — 200\", () => {\r\n    pm.response.to.have.status(200);\r\n});\r\n\r\npm.test(\"Ответ содержит массив услуг мастера\", () => {\r\n    const services = pm.response.json();\r\n\r\n    pm.expect(services).to.be.an(\"array\");\r\n});\r\n\r\npm.test(\"Связи мастера соответствуют структуре API\", () => {\r\n    const services = pm.response.json();\r\n    const masterId = Number(\r\n        pm.collectionVariables.get(\"master_id\")\r\n    );\r\n\r\n    services.forEach((item) => {\r\n        pm.expect(item).to.have.all.keys(\r\n            \"id\",\r\n            \"master_id\",\r\n            \"service_id\",\r\n            \"status\",\r\n            \"service\"\r\n        );\r\n\r\n        pm.expect(item.master_id).to.equal(masterId);\r\n        pm.expect(item.id).to.be.a(\"number\").and.above(0);\r\n        pm.expect(item.service_id).to.be.a(\"number\").and.above(0);\r\n        pm.expect(item.status).to.equal(\"active\");\r\n    });\r\n});\r\n\r\npm.test(\"Вложенная информация об услуге соответствует API\", () => {\r\n    const services = pm.response.json();\r\n\r\n    services.forEach((item) => {\r\n        const service = item.service;\r\n\r\n        pm.expect(service).to.be.an(\"object\");\r\n\r\n        pm.expect(service).to.have.all.keys(\r\n            \"id\",\r\n            \"name\",\r\n            \"description\",\r\n            \"price\",\r\n            \"duration_minutes\",\r\n            \"status\"\r\n        );\r\n\r\n        pm.expect(service.id).to.equal(item.service_id);\r\n        pm.expect(service.name).to.be.a(\"string\");\r\n\r\n        pm.expect(\r\n            service.description === null ||\r\n            typeof service.description === \"string\"\r\n        ).to.be.true;\r\n\r\n        pm.expect(service.price).to.be.a(\"number\").and.at.least(0);\r\n        pm.expect(service.duration_minutes).to.be.above(0);\r\n        pm.expect(service.status).to.equal(\"active\");\r\n    });\r\n});\r\n\r\npm.collectionVariables.unset(\"master_service_id\");\r\n\r\npm.test(\"ID первой связи сохранён в переменную коллекции\", () => {\r\n    const services = pm.response.json();\r\n\r\n    pm.expect(services).to.be.an(\"array\");\r\n    pm.expect(services.length).to.be.greaterThan(0);\r\n\r\n    const firstId = services[0].id;\r\n    pm.expect(firstId).to.be.a(\"number\").and.above(0);\r\n\r\n    pm.collectionVariables.set(\"master_service_id\", String(firstId));\r\n});"
                 ]
               }
             }
@@ -802,7 +846,7 @@
   "variable": [
     {
       "key": "baseUrl",
-      "value": ""
+      "value": "http://localhost:3000/api"
     },
     {
       "key": "registered_login",
@@ -831,6 +875,14 @@
     {
       "key": "master_id",
       "value": ""
+    },
+    {
+      "key": "master_service_id",
+      "value": ""
+    },
+    {
+      "key": "availability_date",
+      "value": "2027-03-15"
     }
   ]
 }
