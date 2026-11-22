@@ -190,6 +190,88 @@ export class AppointmentsService {
     });
   }
 
+  async findOne(
+    id: number,
+    user: AuthenticatedUser,
+  ): Promise<AppointmentResponseDto> {
+    const row = await this.appointments.findByPk(id, {
+      include: [
+        {
+          model: User,
+          as: 'client',
+          attributes: ['id', 'firstName', 'lastName'],
+          required: true,
+        },
+        {
+          model: MasterService,
+          as: 'masterService',
+          attributes: ['id'],
+          required: true,
+          include: [
+            {
+              model: Master,
+              as: 'master',
+              attributes: ['id', 'userId'],
+              required: true,
+              include: [
+                {
+                  model: User,
+                  as: 'user',
+                  attributes: ['id', 'firstName', 'lastName'],
+                  required: true,
+                },
+              ],
+            },
+            {
+              model: Service,
+              as: 'service',
+              attributes: ['id', 'name'],
+              required: true,
+            },
+          ],
+        },
+      ],
+    });
+    if (!row) throw new NotFoundException('Запись не найдена');
+
+    const item = row as Appointment & {
+      client: User;
+      masterService: MasterService & {
+        master: Master & { user: User };
+        service: Service;
+      };
+    };
+    const permitted =
+      user.role === Role.ADMIN ||
+      (user.role === Role.CLIENT && item.clientId === user.id) ||
+      (user.role === Role.MASTER && item.masterService.master.userId === user.id);
+    if (!permitted) throw new NotFoundException('Запись не найдена');
+
+    return {
+      id: item.id,
+      client_id: item.clientId,
+      master_service_id: item.masterServiceId,
+      start_time: this.toSalonIso(item.startTime),
+      end_time: this.toSalonIso(item.endTime),
+      price: item.price,
+      status: item.status,
+      client: {
+        id: item.client.id,
+        first_name: item.client.firstName,
+        last_name: item.client.lastName,
+      },
+      master: {
+        id: item.masterService.master.id,
+        first_name: item.masterService.master.user.firstName,
+        last_name: item.masterService.master.user.lastName,
+      },
+      service: {
+        id: item.masterService.service.id,
+        name: item.masterService.service.name,
+      },
+    };
+  }
+
   async findAll(
     query: ListAppointmentsQueryDto,
     user: AuthenticatedUser,

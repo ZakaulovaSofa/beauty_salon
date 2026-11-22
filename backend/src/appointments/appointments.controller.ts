@@ -4,6 +4,7 @@ import {
   Controller,
   Get,
   Post,
+  Param,
   Query,
 } from '@nestjs/common';
 import {
@@ -16,6 +17,7 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiParam,
   ApiQuery,
   ApiTags,
   ApiUnauthorizedResponse,
@@ -32,6 +34,7 @@ import { AvailabilityService } from './availability.service.js';
 import { AppointmentResponseDto } from './dto/appointment-response.dto.js';
 import { CreateAppointmentDto } from './dto/create-appointment.dto.js';
 import { ListAppointmentsQueryDto } from './dto/list-appointments-query.dto.js';
+import { AppointmentIdParamDto } from './dto/appointment-id-param.dto.js';
 import { AppointmentsService } from './appointments.service.js';
 
 @ApiTags('Записи')
@@ -95,6 +98,37 @@ export class AppointmentsController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<AppointmentResponseDto[]> {
     return this.appointments.findAll(query, user);
+  }
+
+  @Get(':id')
+  @Roles(Role.CLIENT, Role.MASTER, Role.ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Получить запись' })
+  @ApiParam({
+    name: 'id',
+    description: 'Идентификатор записи',
+    schema: { type: 'integer', minimum: 1, example: 51 },
+  })
+  @ApiOkResponse({
+    description: 'Запись получена',
+    type: AppointmentResponseDto,
+  })
+  @ApiBadRequestResponse({
+    description: 'Неверный id или переданы query-параметры',
+  })
+  @ApiUnauthorizedResponse({ description: 'Ошибка аутентификации' })
+  @ApiNotFoundResponse({
+    description:
+      'Запись отсутствует или находится вне области доступа пользователя',
+  })
+  getOne(
+    @Param() { id }: AppointmentIdParamDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: Record<string, unknown>,
+  ): Promise<AppointmentResponseDto> {
+    if (Object.keys(query).length > 0)
+      throw new BadRequestException('Query-параметры не поддерживаются');
+    return this.appointments.findOne(id, user);
   }
 
   @Post()
