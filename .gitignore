@@ -15,3 +15,6 @@ coverage/
 
 # Служебные файлы macOS
 .DS_Store
+
+/backend/media/masters/*
+!/backend/media/masters/.gitkeep

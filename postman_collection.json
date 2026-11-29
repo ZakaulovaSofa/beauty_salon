@@ -1082,6 +1082,151 @@
             }
           },
           "response": []
+        },
+        {
+          "name": "Загрузить или заменить фото мастера",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Фото загружено — 200\", () => pm.response.to.have.status(200));\nif (pm.response.code === 200) {\n  const body = pm.response.json();\n  pm.test(\"Ответ содержит ссылку на сохранённое изображение\", () => {\n    pm.expect(body).to.have.all.keys(\"master_id\", \"photo_url\");\n    pm.expect(body.master_id).to.eql(Number(pm.collectionVariables.get(\"master_id\")));\n        pm.expect(body.photo_url).to.be.a(\"string\").and.to.have.length.below(2049);\n    const storedPath = new URL(body.photo_url, pm.collectionVariables.get(\"baseUrl\")).pathname;\n    pm.expect(storedPath).to.match(/\\/media\\/masters\\/\\d+\\/[a-f0-9]{32}\\.(?:jpg|png|webp)$/);\n    pm.collectionVariables.set(\"photo_url\", body.photo_url);\n  });\n}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "photo",
+                  "type": "file",
+                  "src": "backend/postman/fixtures/master-photo.png"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/masters/{{master_id}}/photo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "masters",
+                "{{master_id}}",
+                "photo"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Проверить публичную выдачу фото",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.collectionVariables.get(\"baseUrl\").replace(/\\/api\\/?$/, \"\");\npm.variables.set(\"photoRequestUrl\", new URL(pm.collectionVariables.get(\"photo_url\"), base).toString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Фото доступно без токена — 200\", () => pm.response.to.have.status(200));\npm.test(\"Сервер вернул изображение\", () => { pm.expect(pm.response.headers.get(\"Content-Type\")).to.match(/^image\\/(jpeg|png|webp)/); pm.expect(pm.response.responseSize).to.be.greaterThan(0); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{photoRequestUrl}}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Удалить фото мастера",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Фото удалено — 204 без тела ответа\", () => { pm.response.to.have.status(204); pm.expect(pm.response.text()).to.eql(\"\"); pm.collectionVariables.unset(\"photo_url\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/masters/{{master_id}}/photo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "masters",
+                "{{master_id}}",
+                "photo"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Проверить удаление фото в профиле",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Профиль получен — 200, фото отсутствует\", () => { pm.response.to.have.status(200); pm.expect(pm.response.json().photo_url).to.eql(null); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/masters/{{master_id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "masters",
+                "{{master_id}}"
+              ]
+            }
+          },
+          "response": []
         }
       ]
     }
@@ -1133,6 +1278,10 @@
     },
     {
       "key": "master_service_id",
+      "value": ""
+    },
+    {
+      "key": "photo_url",
       "value": ""
     }
   ]
