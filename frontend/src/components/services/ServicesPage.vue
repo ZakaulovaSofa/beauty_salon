@@ -1,6 +1,9 @@
-
 <script setup lang="ts">
 import ServicesTable from './ServicesTable.vue'
+
+defineProps<{
+  isAdmin: boolean
+}>()
 </script>
 
 <template>
@@ -8,7 +11,7 @@ import ServicesTable from './ServicesTable.vue'
     <section class="services-content">
       <h1>Услуги салона</h1>
 
-      <ServicesTable />
+      <ServicesTable :is-admin="isAdmin" />
     </section>
   </main>
 </template>

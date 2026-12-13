@@ -9,10 +9,11 @@ import { AuthService } from './auth.service.js';
 import { AuthGuard } from './guards/auth.guard.js';
 import { RolesGuard } from './guards/roles.guard.js';
 import { APP_GUARD } from '@nestjs/core/constants.js';
+import { Master } from '../masters/models/master.model.js';
 
 @Module({
   imports: [
-    SequelizeModule.forFeature([User]),
+    SequelizeModule.forFeature([User, Master]),
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

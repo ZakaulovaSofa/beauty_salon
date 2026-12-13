@@ -1,8 +1,12 @@
 
 <script setup lang="ts">
+import { computed } from 'vue'
+import type { UserRole } from '../../types'
+
 const props = defineProps<{
   isAuthenticated: boolean
   userName: string
+  userRole: UserRole
 }>()
 
 const emit = defineEmits<{
@@ -16,15 +20,39 @@ const navigation = [
   { title: 'Услуги', page: 'services' },
 ]
 
-const authorizedNavigation = [
-  { title: 'Главная', page: 'home' },
-  { title: 'Мастера', page: 'masters' },
-  { title: 'Мои записи', page: 'appointments' },
-  { title: 'Услуги', page: 'services' },
-]
+const authorizedNavigation = computed(() => {
+  // Администратор видит обычную навигацию
+  if (props.userRole === 'admin') {
+  return [
+    { title: 'Главная', page: 'home' },
+    { title: 'Мастера', page: 'masters' },
+    { title: 'Все записи', page: 'appointments' },
+    { title: 'Услуги', page: 'services' },
+  ]
+}
+
+  // Навигация мастера
+  if (props.userRole === 'master') {
+    return [
+      { title: 'Главная', page: 'home' },
+      { title: 'Мастера', page: 'masters' },
+      { title: 'Моё расписание', page: 'schedule' },
+      { title: 'Услуги', page: 'services' },
+    ]
+  }
+
+  // Навигация клиента
+  return [
+    { title: 'Главная', page: 'home' },
+    { title: 'Мастера', page: 'masters' },
+    { title: 'Мои записи', page: 'appointments' },
+    { title: 'Услуги', page: 'services' },
+  ]
+})
 </script>
 
 <template>
+  <!-- Обычная шапка для посетителей -->
   <header v-if="!props.isAuthenticated" class="header">
     <div class="header-main">
       <a
@@ -52,12 +80,16 @@ const authorizedNavigation = [
         Войти
       </a>
 
-      <a href="#register" @click.prevent="emit('navigate', 'register')">
+      <a
+        href="#register"
+        @click.prevent="emit('navigate', 'register')"
+      >
         Зарегистрироваться
       </a>
     </div>
   </header>
 
+  <!-- Шапка авторизованного пользователя -->
   <header v-else class="header header-authorized">
     <div class="authorized-header-main">
       <a

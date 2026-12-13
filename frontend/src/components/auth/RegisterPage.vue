@@ -2,18 +2,70 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
+import {
+  apiRequest,
+  setAccessToken,
+  clearAccessToken,
+  ApiError,
+} from '../../api/http'
+
+import type {
+  ApiLoginResponse,
+  ApiMeResponse,
+} from '../../types'
+
 const firstName = ref('')
 const lastName = ref('')
 const login = ref('')
 const password = ref('')
 const message = ref('')
+const isSubmitting = ref(false)
 
 const emit = defineEmits<{
   navigate: [page: string]
+  login: [user: ApiMeResponse]
 }>()
 
-function registerUser() {
-  message.value = 'Регистрация пока не подключена к серверу'
+async function registerUser() {
+  if (isSubmitting.value) return
+
+  message.value = ''
+  isSubmitting.value = true
+
+  let tokenReceived = false
+
+  try {
+    const response = await apiRequest<ApiLoginResponse>(
+      '/auth/register',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          first_name: firstName.value.trim(),
+          last_name: lastName.value.trim(),
+          login: login.value.trim(),
+          password: password.value,
+        }),
+      },
+    )
+
+    setAccessToken(response.access_token)
+    tokenReceived = true
+
+    const user = await apiRequest<ApiMeResponse>('/auth/me')
+
+    emit('login', user)
+  } catch (error) {
+    if (tokenReceived) {
+      clearAccessToken()
+    }
+
+    message.value =
+      error instanceof ApiError
+        ? error.message
+        : 'Не удалось выполнить регистрацию. Попробуйте ещё раз.'
+  } finally {
+    isSubmitting.value = false
+  }
 }
 </script>
 

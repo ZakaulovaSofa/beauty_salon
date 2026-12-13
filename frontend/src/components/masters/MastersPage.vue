@@ -1,81 +1,399 @@
-
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import type { Master } from '../../types'
+import {
+  ref,
+  computed,
+  onMounted,
+  onBeforeUnmount,
+} from 'vue'
+
+import type { Master, ApiMaster, ApiUser } from '../../types'
+import { apiRequest, ApiError } from '../../api/http'
+
 import MasterCard from './MasterCard.vue'
 
-const masters: Master[] = [
-  {
-    id: 1,
-    name: 'Анна',
-    experience: '',
-    position: 'Парикмахер-стилист',
-    specialization: 'женские и мужские стрижки, укладки.',
-    avatar: '/masters/anna.png',
-  },
-  {
-    id: 2,
-    name: 'Елена',
-    experience: '',
-    position: 'Мастер маникюра',
-    specialization: 'аппаратный маникюр, покрытие гель-лаком, дизайн.',
-    avatar: '/masters/elena.png',
-  },
-  {
-    id: 3,
-    name: 'Дмитрий',
-    experience: '',
-    position: 'Колорист',
-    specialization: 'сложное окрашивание, блонд, тонирование.',
-    avatar: '/masters/dmitry.png',
-  },
-  {
-    id: 4,
-    name: 'Ольга',
-    experience: '',
-    position: 'Косметолог',
-    specialization: 'массаж лица, уходовые процедуры.',
-    avatar: '/masters/olga.png',
-  },
+const props = defineProps<{
+  isAdmin: boolean
+}>()
 
-  {
-    id: 5,
-    name: 'Мария',
-    experience: '',
-    position: 'Мастер-бровист',
-    specialization: 'коррекция бровей, окрашивание, ламинирование.',
-    avatar: '',
-  },
-  {
-    id: 6,
-    name: 'Ирина',
-    experience: '',
-    position: 'Визажист',
-    specialization: 'дневной и вечерний макияж, свадебные образы.',
-    avatar: '',
-  },
-]
+const emit = defineEmits<{
+  openMaster: [master: Master]
+}>()
 
-// Количество мастеров на одной странице
-const pageSize = 5
+const masters = ref<Master[]>([])
+const isLoading = ref(true)
+const errorMessage = ref('')
+const actionError = ref('')
 
-// Текущая страница
-const currentPage = ref(1)
+const processingMasterId = ref<number | null>(null)
 
-// Общее количество страниц
-const totalPages = computed(() =>
-  Math.ceil(masters.length / pageSize)
+const isEditModalOpen = ref(false)
+const editingMasterId = ref<number | null>(null)
+const editExperience = ref(0)
+const editDescription = ref('')
+const isSavingEdit = ref(false)
+const editError = ref('')
+const masterUsers = ref<ApiUser[]>([])
+const isCreateModalOpen = ref(false)
+const isLoadingMasterUsers = ref(false)
+const isCreatingMaster = ref(false)
+
+const newMasterUserId = ref<number | null>(null)
+const newMasterExperience = ref(0)
+const newMasterDescription = ref('')
+const createError = ref('')
+let previousBodyOverflow = ''
+
+function formatExperience(years: number): string {
+  const lastDigit = years % 10
+  const lastTwoDigits = years % 100
+
+  let word = 'лет'
+
+  if (lastDigit === 1 && lastTwoDigits !== 11) {
+    word = 'год'
+  } else if (
+    [2, 3, 4].includes(lastDigit) &&
+    !(lastTwoDigits >= 12 && lastTwoDigits <= 14)
+  ) {
+    word = 'года'
+  }
+
+  return `${years} ${word}`
+}
+function sortMasters() {
+  masters.value.sort((a, b) => {
+    if (props.isAdmin) {
+      const statusDifference =
+        Number(b.status === 'active') -
+        Number(a.status === 'active')
+
+      if (statusDifference !== 0) {
+        return statusDifference
+      }
+    }
+
+    return a.id - b.id
+  })
+}
+async function loadMasters() {
+  isLoading.value = true
+  errorMessage.value = ''
+
+  try {
+    const loadedMasters: ApiMaster[] = []
+    const batchSize = 100
+    let offset = 0
+
+    while (true) {
+      const endpoint = props.isAdmin
+        ? `/masters?status=all&limit=${batchSize}&offset=${offset}`
+        : `/masters?limit=${batchSize}&offset=${offset}`
+
+      const batch = await apiRequest<ApiMaster[]>(endpoint)
+
+      loadedMasters.push(...batch)
+
+      if (batch.length < batchSize) {
+        break
+      }
+
+      offset += batchSize
+    }
+
+    masters.value = loadedMasters.map((master) => ({
+      id: master.id,
+      name: `${master.first_name} ${master.last_name}`,
+      experience: formatExperience(master.experience),
+      experienceYears: master.experience,
+      position: 'Мастер салона',
+      specialization:
+        master.description ?? 'Описание пока не добавлено.',
+      description: master.description,
+      avatar: master.photo_url ?? undefined,
+      status: master.status,
+    }))
+    sortMasters()
+  } catch (error) {
+    errorMessage.value =
+      error instanceof ApiError
+        ? error.message
+        : 'Не удалось загрузить список мастеров.'
+  } finally {
+    isLoading.value = false
+  }
+}
+
+async function changeMasterStatus(masterId: number) {
+  const master = masters.value.find(
+    (item) => item.id === masterId,
+  )
+
+  if (!master || processingMasterId.value !== null) {
+    return
+  }
+
+  const nextStatus =
+    master.status === 'inactive' ? 'active' : 'inactive'
+
+  if (
+    nextStatus === 'inactive' &&
+    !window.confirm(
+      'Деактивация уберёт мастера из публичного каталога и закроет возможность новых записей. Продолжить?',
+    )
+  ) {
+    return
+  }
+
+  processingMasterId.value = masterId
+  actionError.value = ''
+
+  try {
+    const response = await apiRequest<ApiMaster>(
+      `/masters/${masterId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({
+          status: nextStatus,
+        }),
+      },
+    )
+
+    master.status = response.status
+    sortMasters()
+  } catch (error) {
+    actionError.value =
+      error instanceof ApiError
+        ? error.message
+        : 'Не удалось изменить статус мастера.'
+  } finally {
+    processingMasterId.value = null
+  }
+}
+
+function openEditMaster(masterId: number) {
+  const master = masters.value.find(
+    (item) => item.id === masterId,
+  )
+
+  if (
+    !props.isAdmin ||
+    !master ||
+    processingMasterId.value !== null ||
+    isSavingEdit.value
+  ) {
+    return
+  }
+
+  editingMasterId.value = masterId
+  editExperience.value = master.experienceYears ?? 0
+  editDescription.value = master.description ?? ''
+  editError.value = ''
+
+  previousBodyOverflow = document.body.style.overflow
+  document.body.style.overflow = 'hidden'
+
+  isEditModalOpen.value = true
+}
+
+function closeEditMaster(force = false) {
+  if (isSavingEdit.value && !force) {
+    return
+  }
+
+  isEditModalOpen.value = false
+  editingMasterId.value = null
+  document.body.style.overflow = previousBodyOverflow
+  previousBodyOverflow = ''
+}
+
+async function saveMasterEdit() {
+  const masterId = editingMasterId.value
+
+  if (masterId === null || isSavingEdit.value) {
+    return
+  }
+
+  if (
+    !Number.isInteger(editExperience.value) ||
+    editExperience.value < 0
+  ) {
+    editError.value = 'Стаж должен быть целым неотрицательным числом.'
+    return
+  }
+
+  isSavingEdit.value = true
+  editError.value = ''
+
+  try {
+    const response = await apiRequest<ApiMaster>(
+      `/masters/${masterId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({
+          experience: editExperience.value,
+          description: editDescription.value.trim() || null,
+        }),
+      },
+    )
+
+    const master = masters.value.find(
+      (item) => item.id === masterId,
+    )
+
+    if (master) {
+      master.experienceYears = response.experience
+      master.experience = formatExperience(response.experience)
+      master.description = response.description
+      master.specialization =
+        response.description ?? 'Описание пока не добавлено.'
+    }
+
+    closeEditMaster(true)
+  } catch (error) {
+    editError.value =
+      error instanceof ApiError
+        ? error.message
+        : 'Не удалось сохранить изменения.'
+  } finally {
+    isSavingEdit.value = false
+  }
+}
+async function openCreateMaster() {
+  if (!props.isAdmin || isCreateModalOpen.value) {
+    return
+  }
+
+  createError.value = ''
+  masterUsers.value = []
+  newMasterUserId.value = null
+  newMasterExperience.value = 0
+  newMasterDescription.value = ''
+
+  previousBodyOverflow = document.body.style.overflow
+  document.body.style.overflow = 'hidden'
+  isCreateModalOpen.value = true
+  isLoadingMasterUsers.value = true
+
+  try {
+    const users: ApiUser[] = []
+    const batchSize = 100
+    let offset = 0
+
+    while (true) {
+      const batch = await apiRequest<ApiUser[]>(
+        `/users?role=master&limit=${batchSize}&offset=${offset}`,
+      )
+
+      users.push(...batch)
+
+      if (batch.length < batchSize) {
+        break
+      }
+
+      offset += batchSize
+    }
+
+    masterUsers.value = users
+
+    if (users.length > 0) {
+      newMasterUserId.value = users[0].id
+    } else {
+      createError.value =
+        'Нет учётных записей с ролью мастера. Сначала назначьте пользователю роль master.'
+    }
+  } catch (error) {
+    createError.value =
+      error instanceof ApiError
+        ? error.message
+        : 'Не удалось загрузить список пользователей.'
+  } finally {
+    isLoadingMasterUsers.value = false
+  }
+}
+
+function closeCreateMaster(force = false) {
+  if (isCreatingMaster.value && !force) {
+    return
+  }
+
+  isCreateModalOpen.value = false
+  document.body.style.overflow = previousBodyOverflow
+  previousBodyOverflow = ''
+}
+
+async function saveNewMaster() {
+  if (
+    newMasterUserId.value === null ||
+    isCreatingMaster.value
+  ) {
+    return
+  }
+
+  if (
+    !Number.isInteger(newMasterExperience.value) ||
+    newMasterExperience.value < 0
+  ) {
+    createError.value =
+      'Стаж должен быть целым неотрицательным числом.'
+    return
+  }
+
+  isCreatingMaster.value = true
+  createError.value = ''
+
+  try {
+    const response = await apiRequest<ApiMaster>('/masters', {
+      method: 'POST',
+      body: JSON.stringify({
+        user_id: newMasterUserId.value,
+        experience: newMasterExperience.value,
+        description: newMasterDescription.value.trim() || null,
+      }),
+    })
+
+    masters.value.push({
+      id: response.id,
+      name: `${response.first_name} ${response.last_name}`,
+      experience: formatExperience(response.experience),
+      experienceYears: response.experience,
+      position: 'Мастер салона',
+      specialization:
+        response.description ?? 'Описание пока не добавлено.',
+      description: response.description,
+      avatar: response.photo_url ?? undefined,
+      status: response.status,
+    })
+
+   sortMasters()
+
+const createdMasterIndex = masters.value.findIndex(
+  (master) => master.id === response.id,
 )
 
-// Мастера, которых нужно показать на текущей странице
+currentPage.value = Math.floor(createdMasterIndex / pageSize) + 1
+
+    closeCreateMaster(true)
+  } catch (error) {
+    createError.value =
+      error instanceof ApiError
+        ? error.message
+        : 'Не удалось создать профиль мастера.'
+  } finally {
+    isCreatingMaster.value = false
+  }
+}
+const pageSize = 5
+const currentPage = ref(1)
+
+const totalPages = computed(() =>
+  Math.ceil(masters.value.length / pageSize),
+)
+
 const visibleMasters = computed(() => {
   const start = (currentPage.value - 1) * pageSize
-  const end = start + pageSize
-
-  return masters.slice(start, end)
+  return masters.value.slice(start, start + pageSize)
 })
 
-// Номера страниц для отображения
 const visiblePageNumbers = computed(() => {
   const total = totalPages.value
   const current = currentPage.value
@@ -95,66 +413,93 @@ const visiblePageNumbers = computed(() => {
   return [current - 1, current, current + 1]
 })
 
-const lastVisiblePage = computed(() => {
-  return visiblePageNumbers.value[
+const lastVisiblePage = computed(() =>
+  visiblePageNumbers.value[
     visiblePageNumbers.value.length - 1
-  ] ?? 0
-})
+  ] ?? 0,
+)
 
-// Переход на выбранную страницу
 function goToPage(page: number) {
   if (page < 1 || page > totalPages.value) {
     return
   }
 
   currentPage.value = page
-  selectedMaster.value = null
 }
 
-// Переход на следующую страницу
 function nextPage() {
   goToPage(currentPage.value + 1)
 }
 
-// Открытие информации о мастере
-const emit = defineEmits<{
-  openMaster: [master: Master]
-}>()
-
 function showMasterDetails(masterId: number) {
-  const master = masters.find(item => item.id === masterId)
+  const master = masters.value.find(
+    (item) => item.id === masterId,
+  )
 
   if (master) {
     emit('openMaster', master)
   }
 }
+
+onMounted(loadMasters)
+
+onBeforeUnmount(() => {
+  if (isEditModalOpen.value) {
+    document.body.style.overflow = previousBodyOverflow
+  }
+})
 </script>
 
 <template>
   <main class="masters-main">
     <section class="masters-content">
-      <h1>Список мастеров</h1>
+      <h1>{{ isAdmin ? 'Управление мастерами' : 'Список мастеров' }}</h1>
 
-      <div class="masters-list">
+      <div v-if="isAdmin" class="masters-admin-toolbar">
+  <button
+  type="button"
+  class="service-create"
+  @click="openCreateMaster"
+>
+  Добавить мастера
+</button>
+</div>
+
+      <p v-if="isLoading" role="status">
+        Загрузка мастеров...
+      </p>
+
+      <p v-else-if="errorMessage" class="auth-error" role="alert">
+        {{ errorMessage }}
+      </p>
+
+      <p v-else-if="masters.length === 0">
+        Пока нет доступных мастеров.
+      </p>
+
+      <p v-if="actionError" class="auth-error" role="alert">
+        {{ actionError }}
+      </p>
+
+      <div
+        v-if="!isLoading && !errorMessage && masters.length > 0"
+        class="masters-list"
+      >
         <MasterCard
           v-for="master in visibleMasters"
           :key="master.id"
           :master="master"
+          :is-admin="isAdmin"
+          :is-updating="processingMasterId === master.id"
+          :is-editing="editingMasterId === master.id"
           @details="showMasterDetails"
+          @change-status="changeMasterStatus"
+          @edit="openEditMaster"
         />
       </div>
 
-      <p
-        v-if="selectedMaster"
-        class="master-selection-message"
-        role="status"
-      >
-        Вы выбрали мастера {{ selectedMaster.name }}.
-        Подробная информация о мастере будет добавлена позже.
-      </p>
-
       <nav
-        v-if="totalPages > 1"
+        v-if="!isLoading && totalPages > 1"
         class="masters-pagination"
         aria-label="Страницы мастеров"
       >
@@ -199,5 +544,138 @@ function showMasterDetails(masterId: number) {
         </button>
       </nav>
     </section>
+
+    <div
+      v-if="isAdmin && isEditModalOpen"
+      class="master-edit-overlay"
+      @click.self="closeEditMaster()"
+    >
+      <form
+        class="service-form master-edit-form"
+        @submit.prevent="saveMasterEdit"
+      >
+        <h2>Редактирование профиля</h2>
+
+        <label>
+          Стаж (полных лет)
+          <input
+            v-model.number="editExperience"
+            type="number"
+            min="0"
+            step="1"
+            required
+          />
+        </label>
+
+        <label>
+          Описание / специализация
+          <textarea
+            v-model="editDescription"
+          />
+        </label>
+
+        <p v-if="editError" class="auth-error" role="alert">
+          {{ editError }}
+        </p>
+
+        <div class="service-form-actions">
+          <button type="submit" :disabled="isSavingEdit">
+            {{ isSavingEdit ? 'Сохранение...' : 'Сохранить' }}
+          </button>
+
+          <button
+            type="button"
+            :disabled="isSavingEdit"
+            @click="closeEditMaster()"
+          >
+            Отмена
+          </button>
+        </div>
+      </form>
+    </div>
+    <div
+  v-if="isAdmin && isCreateModalOpen"
+  class="master-edit-overlay"
+  @click.self="closeCreateMaster()"
+>
+  <form
+    class="service-form master-edit-form"
+    @submit.prevent="saveNewMaster"
+  >
+    <h2>Создание профиля мастера</h2>
+
+    <p v-if="isLoadingMasterUsers" role="status">
+      Загрузка учётных записей...
+    </p>
+
+    <template v-else>
+      <label>
+        Учётная запись мастера
+
+        <select
+          v-model.number="newMasterUserId"
+          required
+          :disabled="masterUsers.length === 0"
+        >
+          <option :value="null" disabled>
+            Выберите пользователя
+          </option>
+
+          <option
+            v-for="user in masterUsers"
+            :key="user.id"
+            :value="user.id"
+          >
+            {{ user.first_name }} {{ user.last_name }}
+            — {{ user.login }} (ID: {{ user.id }})
+          </option>
+        </select>
+      </label>
+
+      <label>
+        Стаж (полных лет)
+
+        <input
+          v-model.number="newMasterExperience"
+          type="number"
+          min="0"
+          step="1"
+          required
+        />
+      </label>
+
+      <label>
+        Описание / специализация
+
+        <textarea v-model="newMasterDescription" />
+      </label>
+    </template>
+
+    <p v-if="createError" class="auth-error" role="alert">
+      {{ createError }}
+    </p>
+
+    <div class="service-form-actions">
+      <button
+        type="submit"
+        :disabled="
+          isLoadingMasterUsers ||
+          isCreatingMaster ||
+          newMasterUserId === null
+        "
+      >
+        {{ isCreatingMaster ? 'Создание...' : 'Создать профиль' }}
+      </button>
+
+      <button
+        type="button"
+        :disabled="isCreatingMaster"
+        @click="closeCreateMaster()"
+      >
+        Отмена
+      </button>
+    </div>
+  </form>
+</div>
   </main>
 </template>

@@ -2,23 +2,71 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
+import {
+  apiRequest,
+  setAccessToken,
+  clearAccessToken,
+  ApiError,
+} from '../../api/http'
+
+import type {
+  ApiLoginResponse,
+  ApiMeResponse,
+} from '../../types'
+
 const login = ref('')
 const password = ref('')
 const errorMessage = ref('')
+const isSubmitting = ref(false)
 
 const emit = defineEmits<{
   navigate: [page: string]
-  login: []
+  login: [user: ApiMeResponse]
 }>()
 
-function loginUser() {
-  if (!login.value || !password.value) {
+async function loginUser() {
+  if (isSubmitting.value) return
+
+  if (!login.value.trim() || !password.value) {
     errorMessage.value = 'Заполните все обязательные поля'
     return
   }
 
   errorMessage.value = ''
-  emit('login')
+  isSubmitting.value = true
+
+  let tokenReceived = false
+
+  try {
+    const response = await apiRequest<ApiLoginResponse>(
+      '/auth/login',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          login: login.value.trim(),
+          password: password.value,
+        }),
+      },
+    )
+
+    setAccessToken(response.access_token)
+    tokenReceived = true
+
+    const user = await apiRequest<ApiMeResponse>('/auth/me')
+
+    emit('login', user)
+  } catch (error) {
+    if (tokenReceived) {
+      clearAccessToken()
+    }
+
+    errorMessage.value =
+      error instanceof ApiError
+        ? error.message
+        : 'Не удалось выполнить вход. Попробуйте ещё раз.'
+  } finally {
+    isSubmitting.value = false
+  }
 }
 </script>
 

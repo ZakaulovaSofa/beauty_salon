@@ -2,37 +2,93 @@
 import type { Master } from '../../types'
 
 defineProps<{
-    master: Master
+  master: Master
+  isAdmin: boolean
+  isUpdating: boolean
+  isEditing: boolean
 }>()
 
 const emit = defineEmits<{
-    details: [masterId: number]
+  details: [masterId: number]
+  changeStatus: [masterId: number]
+  edit: [masterId: number]
 }>()
 </script>
 
 <template>
-    <article class="master-card">
-        <img v-if="master.avatar" :src="master.avatar" :alt="`Аватар мастера ${master.name}`" class="master-avatar" />
+  <article class="master-card">
+    <img
+      v-if="master.avatar"
+      :src="master.avatar"
+      :alt="`Аватар мастера ${master.name}`"
+      class="master-avatar"
+    />
 
-        <div v-else class="master-avatar master-avatar-empty" aria-hidden="true"></div>
+    <div
+      v-else
+      class="master-avatar master-avatar-empty"
+      aria-hidden="true"
+    ></div>
 
-        <div class="master-experience">
-            <span>Стаж</span>
-            <span class="master-experience-placeholder">
-                {{ master.experience }}
-            </span>
-        </div>
+    <p class="master-name">
+      {{ master.name }}
+    </p>
 
-        <p class="master-position">
-            {{ master.position }}
-        </p>
+    <span
+      v-if="isAdmin"
+      class="master-status"
+      :class="`master-status-${master.status}`"
+    >
+      {{ master.status === 'inactive' ? 'Неактивен' : 'Активен' }}
+    </span>
 
-        <p class="master-specialization">
-            Специализация: {{ master.specialization }}
-        </p>
+    <div class="master-experience">
+      <span>Стаж</span>
+      <span class="master-experience-placeholder">
+        {{ master.experience }}
+      </span>
+    </div>
 
-        <button class="master-details" type="button" @click="emit('details', master.id)">
-            Подробнее →
-        </button>
-    </article>
+    <p class="master-position">
+      {{ master.position }}
+    </p>
+
+    <p class="master-specialization">
+      Специализация: {{ master.specialization }}
+    </p>
+
+    <button
+      class="master-details"
+      type="button"
+      @click="emit('details', master.id)"
+    >
+      Подробнее →
+    </button>
+
+    <button
+      v-if="isAdmin"
+      class="master-edit-button"
+      type="button"
+      :disabled="isUpdating || isEditing"
+      @click="emit('edit', master.id)"
+    >
+      Изменить профиль
+    </button>
+
+    <button
+      v-if="isAdmin"
+      class="master-status-toggle"
+      type="button"
+      :disabled="isUpdating || isEditing"
+      @click="emit('changeStatus', master.id)"
+    >
+      {{
+        isUpdating
+          ? 'Обработка...'
+          : master.status === 'inactive'
+            ? 'Активировать'
+            : 'Деактивировать'
+      }}
+    </button>
+  </article>
 </template>

@@ -6,9 +6,11 @@ import {
   Query,
   HttpCode,
   HttpStatus,
+  Get,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiBearerAuth,
   ApiBody,
   ApiConflictResponse,
   ApiCreatedResponse,
@@ -23,6 +25,8 @@ import { AuthService } from './auth.service.js';
 import { AccessTokenDto } from './dto/access-token.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
+import { CurrentUser } from './decorators/current-user.decorator.js';
+import type { AuthenticatedUser } from './decorators/current-user.decorator.js';
 
 @ApiTags('Аутентификация')
 @Controller('auth')
@@ -48,6 +52,7 @@ export class AuthController {
   }
 
   @Post('login')
+  
   @Public()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Войти в систему' })
@@ -64,5 +69,18 @@ export class AuthController {
     }
 
     return this.auth.login(dto);
+  }
+  
+  @Get('me')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Получить профиль текущего пользователя' })
+  @ApiOkResponse({
+    description: 'Профиль пользователя получен',
+  })
+  @ApiUnauthorizedResponse({
+    description: 'Требуется авторизация',
+  })
+  getMe(@CurrentUser() user: AuthenticatedUser) {
+    return this.auth.getMe(user.id);
   }
 }
