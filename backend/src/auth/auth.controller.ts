@@ -18,6 +18,7 @@ import {
   ApiTags,
   ApiOkResponse,
   ApiUnauthorizedResponse,
+  ApiNotFoundResponse,
 } from '@nestjs/swagger';
 import { Public } from './decorators/access.decorators.js';
 
@@ -79,6 +80,9 @@ export class AuthController {
   })
   @ApiUnauthorizedResponse({
     description: 'Требуется авторизация',
+  })
+  @ApiNotFoundResponse({
+    description: 'Профиль мастера не найден',
   })
   getMe(@CurrentUser() user: AuthenticatedUser) {
     return this.auth.getMe(user.id);
