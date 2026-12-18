@@ -74,7 +74,7 @@ function accept(event: KeyboardEvent) {
       @keydown.enter="accept"
       @keydown.esc.prevent="open = false; active = -1"
     />
-    <ul v-show="open" id="client-options" ref="list" role="listbox" aria-label="Клиенты">
+    <ul class="picker-options" v-show="open" id="client-options" ref="list" role="listbox" aria-label="Клиенты">
       <li
         v-for="(user, index) in matches"
         :id="'client-' + index"
@@ -98,19 +98,5 @@ function accept(event: KeyboardEvent) {
   border-color: #397a39;
   box-shadow: 0 0 0 3px #397a391a;
 }
-ul {
-  list-style: none;
-  padding: 0;
-  margin: 4px 0 0;
-  max-height: 180px;
-  overflow-y: auto;
-  border: 1px solid #d5e5d5;
-  border-radius: 6px;
-  background: white;
-}
-ul:empty { display: none; }
-li, p { padding: 10px 12px; font-size: 14px; overflow-wrap: anywhere; }
-li { cursor: pointer; }
-li.active, li:hover { background: var(--pale-green); }
-li[aria-selected="true"] { font-weight: 700; color: #286128; }
+p { padding: 10px 12px; font-size: 14px; }
 </style>

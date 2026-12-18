@@ -618,6 +618,99 @@ a {
   font-size: 14px;
 }
 
+.client-visits h1 {
+  margin-bottom: 28px;
+}
+
+.visit-notice {
+  padding: clamp(28px, 5vw, 56px) 20px;
+  background: var(--pale-green);
+  border-radius: 22px;
+  color: #204e2e;
+  text-align: center;
+}
+
+.visit-notice h2 {
+  margin: 14px 0 8px;
+  font-size: clamp(20px, 3vw, 24px);
+}
+
+.visit-notice p {
+  margin: 0 0 22px;
+  color: #455e4a;
+  line-height: 1.6;
+}
+
+.visit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 20px;
+}
+
+.visit-card {
+  --card-radius: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: clamp(18px, 3vw, 26px);
+  overflow-wrap: anywhere;
+}
+
+.visit-card .appointment-info strong {
+  font-size: 20px;
+  line-height: 1.35;
+}
+
+.visit-card time {
+  color: #28643a;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.visit-card .appointment-details {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid #e4ede5;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.visit-card .appointment-details strong {
+  margin-right: auto;
+  font-size: 19px;
+}
+
+.visit-card .appointment-status {
+  border-radius: 20px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.visit-card .status-upcoming { background: var(--pale-green); color: #28643a; }
+.visit-card .status-completed { background: #f0f2f1; color: #49564c; }
+.visit-card .status-cancelled { background: #fff0ef; color: #993e38; }
+
+.visit-card .appointment-cancel {
+  margin: 0;
+  min-height: 42px;
+  border-radius: 9px;
+  border-color: #e6bcb9;
+  color: #993e38;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.visit-card .appointment-cancel:hover:not(:disabled) {
+  background: #993e38;
+  color: white;
+}
+
+@media (max-width: 480px) {
+  .visit-card .appointment-cancel { width: 100%; }
+}
+
 .appointments-empty {
   display: flex;
   flex-direction: column;
@@ -2213,3 +2306,20 @@ a {
     padding: 16px;
   }
 }
+
+/* Выпадающие списки */
+.picker-options {
+  list-style: none;
+  padding: 0;
+  margin: 4px 0 0;
+  max-height: 180px;
+  overflow-y: auto;
+  border: 1px solid #d5e5d5;
+  border-radius: 6px;
+  background: white;
+}
+.picker-options:empty { display: none; }
+.picker-options li { padding: 10px 12px; font-size: 14px; overflow-wrap: anywhere; cursor: pointer; }
+
+.picker-options li.active, .picker-options li:hover { background: var(--pale-green); }
+.picker-options li[aria-selected="true"] { font-weight: 700; color: #286128; }

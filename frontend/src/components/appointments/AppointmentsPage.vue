@@ -92,18 +92,92 @@ function canComplete(appointment: AppointmentView): boolean {
   )
 }
 
+interface VisitFilters {
+  status: ApiAppointment['status'] | ''
+  from: string
+  to: string
+}
+
+const emptyFilters: VisitFilters = { status: '', from: '', to: '' }
+const filters = ref({ ...emptyFilters })
+const statusOptions = [
+  { value: '', label: 'Все статусы' },
+  { value: 'planned', label: 'Предстоит' },
+  { value: 'completed', label: 'Завершена' },
+  { value: 'cancelled', label: 'Отменена' },
+] as const
+const statusOpen = ref(false)
+const activeStatus = ref(0)
+const selectedStatus = computed(() =>
+  statusOptions.findIndex(option => option.value === filters.value.status),
+)
+
+function toggleStatus(event: MouseEvent) {
+  if (event.currentTarget instanceof HTMLButtonElement) event.currentTarget.focus()
+  if (!statusOpen.value) {
+    activeStatus.value = selectedStatus.value
+  }
+  statusOpen.value = !statusOpen.value
+}
+
+function acceptStatus(event: KeyboardEvent) {
+  if (!statusOpen.value) return
+  event.preventDefault()
+  filters.value.status = statusOptions[activeStatus.value].value
+  statusOpen.value = false
+}
+
+function moveStatus(step: number) {
+  const index = statusOpen.value ? activeStatus.value : selectedStatus.value
+  activeStatus.value = Math.max(0, Math.min(statusOptions.length - 1, index + step))
+  statusOpen.value = true
+}
+
+const applied = ref({ ...emptyFilters })
+const hasVisits = ref(false)
+const invalidRange = computed(() => Boolean(
+  filters.value.from && filters.value.to && filters.value.from > filters.value.to,
+))
+
+function applyFilters(reset = false) {
+  if (isLoading.value || processingAppointmentId.value !== null) return
+  statusOpen.value = false
+  if (reset) filters.value = { ...emptyFilters }
+  if (invalidRange.value) return
+  applied.value = { ...filters.value }
+  actionError.value = ''
+  return loadAppointments()
+}
+
+function visitQuery({ status, from, to }: VisitFilters) {
+  const params = new URLSearchParams()
+  if (status) params.set('status', status)
+  if (from) params.set('from', `${from}T00:00:00+08:00`)
+  if (to) {
+    // API исключает верхнюю границу. Включаем весь последний день в UTC+08:00.
+    const next = new Date(`${to}T00:00:00+08:00`)
+    next.setUTCDate(next.getUTCDate() + 1)
+    params.set('to', next.toISOString())
+  }
+  return params
+}
+
 async function loadAppointments() {
   isLoading.value = true
   errorMessage.value = ''
 
   try {
     const result: ApiAppointment[] = []
+    const params = visitQuery(applied.value)
+    const filtered = params.size > 0
     const batchSize = 100
+    params.set('limit', String(batchSize))
     let offset = 0
 
     while (true) {
+      params.set('offset', String(offset))
       const batch = await apiRequest<ApiAppointment[]>(
-        `/appointments?limit=${batchSize}&offset=${offset}`,
+        `/appointments?${params}`,
       )
 
       result.push(...batch)
@@ -115,6 +189,7 @@ async function loadAppointments() {
       offset += batchSize
     }
 
+    if (!filtered) hasVisits.value = result.length > 0
     appointments.value = result.map((item) => ({
       id: item.id,
       serviceName: item.service.name,
@@ -179,6 +254,11 @@ async function updateAppointmentStatus(
       },
     )
 
+    if (applied.value.status && response.status !== applied.value.status) {
+      appointments.value = appointments.value.filter(item => item.id !== appointment.id)
+      return
+    }
+
     const existingAppointment = appointments.value.find(
       (item) => item.id === appointment.id,
     )
@@ -201,16 +281,74 @@ onMounted(loadAppointments)
 
 <template>
   <main class="appointments-main">
-    <section class="appointments-content">
+    <section class="appointments-content" :class="{ 'client-visits': !isAdmin }">
       <h1>{{ isAdmin ? 'Все записи' : 'Мои записи' }}</h1>
 
-      <p class="appointments-subtitle">
-        {{
-          isAdmin
-            ? 'Здесь вы можете просматривать и обрабатывать записи клиентов.'
-            : 'Здесь вы можете посмотреть информацию о своих записях в салон.'
-        }}
+      <p v-if="isAdmin" class="appointments-subtitle">
+        Здесь вы можете просматривать и обрабатывать записи клиентов.
       </p>
+
+      <form
+        v-if="!isAdmin && hasVisits"
+        class="visit-filters"
+        aria-label="Фильтры записей"
+        @submit.prevent="applyFilters()"
+      >
+        <fieldset :disabled="isLoading || processingAppointmentId !== null">
+          <div class="status-picker">
+            <label for="visit-status">Статус</label>
+            <button
+              id="visit-status"
+              type="button"
+              role="combobox"
+              aria-controls="visit-options"
+              :aria-expanded="statusOpen"
+              :aria-activedescendant="statusOpen ? 'visit-option-' + activeStatus : undefined"
+              @click="toggleStatus"
+              @blur="statusOpen = false"
+              @keydown.down.prevent="moveStatus(1)"
+              @keydown.up.prevent="moveStatus(-1)"
+              @keydown.enter="acceptStatus"
+              @keydown.space="acceptStatus"
+              @keydown.esc.prevent="statusOpen = false"
+            >
+              {{ statusOptions[selectedStatus].label }}
+            </button>
+            <ul v-show="statusOpen" id="visit-options" class="picker-options"
+              role="listbox" aria-label="Статус записи">
+              <li
+                v-for="(option, index) in statusOptions"
+                :id="'visit-option-' + index"
+                :key="option.value"
+                role="option"
+                :aria-selected="filters.status === option.value"
+                :class="{ active: activeStatus === index }"
+                @mousedown.prevent
+                @click="filters.status = option.value; statusOpen = false"
+              >
+                {{ option.label }}
+              </li>
+            </ul>
+          </div>
+          <label>
+            Дата с
+            <input v-model="filters.from" type="date" />
+          </label>
+          <label>
+            Дата по
+            <input v-model="filters.to" type="date" />
+          </label>
+          <button type="submit" class="site-button account-action" :disabled="invalidRange">
+            Применить
+          </button>
+          <button type="button" class="site-button" @click="applyFilters(true)">
+            Сбросить
+          </button>
+        </fieldset>
+        <p v-if="invalidRange" role="alert">
+          Дата начала не может быть позже даты окончания.
+        </p>
+      </form>
 
       <p v-if="actionError" class="appointment-action-error" role="alert">
         {{ actionError }}
@@ -220,32 +358,35 @@ onMounted(loadAppointments)
         Загрузка записей...
       </p>
 
-      <div v-else-if="errorMessage" class="appointments-empty">
+      <div v-else-if="errorMessage" :class="isAdmin ? 'appointments-empty' : 'visit-notice'">
         <h2>Не удалось загрузить записи</h2>
         <p>{{ errorMessage }}</p>
 
-        <button type="button" @click="loadAppointments">
+        <button type="button" :class="{ 'site-button': !isAdmin }" @click="loadAppointments">
           Повторить
         </button>
       </div>
 
       <div
         v-else-if="sortedAppointments.length > 0"
-        class="appointments-list"
+        :class="isAdmin ? 'appointments-list' : 'visit-grid'"
       >
         <article
           v-for="appointment in sortedAppointments"
           :key="appointment.id"
-          class="appointment-card"
+          :class="isAdmin ? 'appointment-card' : 'catalog-card visit-card'"
         >
           <div class="appointment-info">
             <strong>{{ appointment.serviceName }}</strong>
 
             <span>Мастер: {{ appointment.masterName }}</span>
 
-            <span>
+            <span v-if="isAdmin">
               {{ appointment.date }} в {{ appointment.time }}
             </span>
+            <time v-else :datetime="appointment.startTime">
+              {{ appointment.date }} · {{ appointment.time }}
+            </time>
           </div>
 
           <div class="appointment-details">
@@ -297,7 +438,17 @@ onMounted(loadAppointments)
         </article>
       </div>
 
-      <div v-else class="appointments-empty">
+      <div v-else-if="!isAdmin && hasVisits" class="visit-notice" role="status">
+        <h2>Подходящих записей нет</h2>
+        <p>Измените статус или период либо сбросьте фильтры.</p>
+      </div>
+
+      <div v-else :class="isAdmin ? 'appointments-empty' : 'visit-notice'">
+        <svg v-if="!isAdmin" aria-hidden="true" width="44" height="44" viewBox="0 0 24 24"
+          fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+          <rect x="3" y="5" width="18" height="16" rx="3" />
+          <path d="M7 3v4m10-4v4M3 10h18m-9 3v5m-2.5-2.5h5" />
+        </svg>
         <h2>
           {{ isAdmin ? 'Записей пока нет' : 'У вас пока нет записей' }}
         </h2>
@@ -309,6 +460,7 @@ onMounted(loadAppointments)
         <button
           v-if="!isAdmin"
           type="button"
+          class="site-button account-action"
           @click="emit('navigate', 'services')"
         >
           Перейти к услугам
@@ -317,3 +469,82 @@ onMounted(loadAppointments)
     </section>
   </main>
 </template>
+
+
+<style scoped>
+.visit-filters {
+  margin-bottom: 24px;
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: var(--pale-green);
+}
+
+.visit-filters fieldset {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr auto auto;
+  align-items: end;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.visit-filters label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #204e2e;
+}
+
+.status-picker { position: relative; min-width: 0; }
+.status-picker label { margin-bottom: 6px; }
+.status-picker button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+}
+.status-picker button::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border: solid #28643a;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.status-picker button[aria-expanded="true"]::after { transform: rotate(225deg); }
+.status-picker .picker-options {
+  position: absolute;
+  inset: 100% 0 auto;
+  z-index: 1;
+  box-shadow: 0 6px 16px #204e2e1a;
+}
+
+.visit-filters :is(.status-picker button, input) {
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  padding: 0 10px;
+  background: white;
+  color: var(--text);
+  border: 1px solid #a9cdb0;
+  border-radius: 9px;
+  font: 16px 'Manrope', sans-serif;
+  outline-color: #28643a;
+}
+
+.visit-filters button:disabled { opacity: 0.6; cursor: not-allowed; }
+.visit-filters p { margin: 10px 0 0; color: #95272b; font-size: 14px; }
+
+@media (max-width: 1050px) {
+  .visit-filters fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .visit-filters .status-picker { grid-column: 1 / -1; }
+}
+
+@media (max-width: 440px) {
+  .visit-filters fieldset { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
