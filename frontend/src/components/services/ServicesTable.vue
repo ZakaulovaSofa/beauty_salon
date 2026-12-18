@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, ref, watch } from 'vue'
 
-import type { ApiService, Service } from '../../types'
+import type { ApiMasterService, ApiService, Service } from '../../types'
 import { apiRequest, ApiError } from '../../api/http'
 
 import ServiceRow from './ServiceRow.vue'
 
 const props = defineProps<{
   isAdmin: boolean
+  isMaster: boolean
+  masterId: number | null
 }>()
 
 const emit = defineEmits<{
@@ -199,6 +201,29 @@ async function changeServiceStatus(service: Service) {
   }
 }
 
+const providedIds = ref(new Set<number>())
+const assignmentError = ref(false)
+
+watch(() => props.isMaster ? props.masterId : null, async (id, _, onCleanup) => {
+  providedIds.value = new Set()
+  assignmentError.value = false
+  if (id === null) return
+
+  let stale = false
+  onCleanup(() => { stale = true })
+  try {
+    const links = await apiRequest<ApiMasterService[]>(`/masters/${id}/services`)
+    if (stale) return
+    providedIds.value = new Set(links
+      .filter(link => link.status === 'active' && link.service.status === 'active')
+      .map(link => link.service_id))
+  } catch (error) {
+    if (!stale && !(error instanceof ApiError && error.status === 404)) {
+      assignmentError.value = true
+    }
+  }
+}, { immediate: true })
+
 onMounted(loadServices)
 </script>
 
@@ -284,6 +309,10 @@ onMounted(loadServices)
     {{ actionError }}
   </p>
 
+  <p v-if="assignmentError" role="status">
+    Не удалось определить, какие услуги вы оказываете.
+  </p>
+
   <p v-if="isLoading" role="status">
     Загрузка услуг...
   </p>
@@ -302,6 +331,8 @@ onMounted(loadServices)
       :key="service.id"
       :service="service"
       :is-admin="isAdmin"
+      :is-master="isMaster"
+      :provided="providedIds.has(service.id)"
       @edit="startEdit"
       @change-status="changeServiceStatus"
       @book="emit('book', $event)"

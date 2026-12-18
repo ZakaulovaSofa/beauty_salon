@@ -4,6 +4,8 @@ import type { Service } from '../../types'
 defineProps<{
   service: Service
   isAdmin: boolean
+  isMaster: boolean
+  provided: boolean
 }>()
 
 const emit = defineEmits<{
@@ -47,8 +49,12 @@ const emit = defineEmits<{
       </button>
     </div>
 
+    <span v-if="isMaster && provided && service.status === 'active'" class="provided-service">
+      Вы оказываете эту услугу!
+    </span>
+
     <button
-      v-if="!isAdmin && service.status !== 'inactive'"
+      v-if="!isMaster && !isAdmin && service.status !== 'inactive'"
       class="service-booking"
       type="button"
       @click="emit('book', service)"
@@ -57,3 +63,12 @@ const emit = defineEmits<{
     </button>
   </div>
 </template>
+
+<style scoped>
+.provided-service {
+  margin-top: auto;
+  color: #286128;
+  font-size: 14px;
+  font-weight: 700;
+}
+</style>

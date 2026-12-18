@@ -10,6 +10,7 @@ import type { Master, ApiMaster, ApiUser } from '../../types'
 import { apiRequest, ApiError } from '../../api/http'
 
 import ClientPicker from './ClientPicker.vue'
+import { formatExperience, mapMaster } from './mapMaster'
 import MasterCard from './MasterCard.vue'
 const props = defineProps<{
   isAdmin: boolean
@@ -47,23 +48,6 @@ const newMasterDescription = ref('')
 const createError = ref('')
 let previousBodyOverflow = ''
 
-function formatExperience(years: number): string {
-  const lastDigit = years % 10
-  const lastTwoDigits = years % 100
-
-  let word = 'лет'
-
-  if (lastDigit === 1 && lastTwoDigits !== 11) {
-    word = 'год'
-  } else if (
-    [2, 3, 4].includes(lastDigit) &&
-    !(lastTwoDigits >= 12 && lastTwoDigits <= 14)
-  ) {
-    word = 'года'
-  }
-
-  return `${years} ${word}`
-}
 function sortMasters() {
   masters.value.sort((a, b) => {
     if (props.isAdmin) {
@@ -106,18 +90,7 @@ async function loadMasters() {
       offset += batchSize
     }
 
-    masters.value = loadedMasters.map((master) => ({
-      id: master.id,
-      name: `${master.first_name} ${master.last_name}`,
-      experience: formatExperience(master.experience),
-      experienceYears: master.experience,
-      position: 'Мастер салона',
-      specialization:
-        master.description ?? 'Описание пока не добавлено.',
-      description: master.description,
-      avatar: master.photo_url ?? undefined,
-      status: master.status,
-    }))
+    masters.value = loadedMasters.map(mapMaster)
     sortMasters()
   } catch (error) {
     errorMessage.value =
@@ -368,18 +341,7 @@ async function saveNewMaster() {
       }),
     })
 
-    masters.value.push({
-      id: response.id,
-      name: `${response.first_name} ${response.last_name}`,
-      experience: formatExperience(response.experience),
-      experienceYears: response.experience,
-      position: 'Мастер салона',
-      specialization:
-        response.description ?? 'Описание пока не добавлено.',
-      description: response.description,
-      avatar: response.photo_url ?? undefined,
-      status: response.status,
-    })
+    masters.value.push(mapMaster(response))
 
     sortMasters()
     const createdMasterIndex = masters.value.findIndex(

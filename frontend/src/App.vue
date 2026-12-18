@@ -28,6 +28,7 @@ import LoginPage from './components/auth/LoginPage.vue'
 import RegisterPage from './components/auth/RegisterPage.vue'
 
 import MastersPage from './components/masters/MastersPage.vue'
+import MyProfilePage from './components/masters/MyProfilePage.vue'
 import MasterDetailsPage from './components/masters/MasterDetailsPage.vue'
 
 import BookingPage from './components/booking/BookingPage.vue'
@@ -38,6 +39,7 @@ import ForbiddenPage from './components/errors/ForbiddenPage.vue'
 
 const currentPage = ref('home')
 const isAuthenticated = ref(false)
+const currentMasterId = ref<number | null>(null)
 const userName = ref('')
 const userRole = ref<UserRole>('client')
 
@@ -62,6 +64,7 @@ watch(
       login: 'Вход — Look & Lock',
       register: 'Регистрация — Look & Lock',
       booking: 'Онлайн-запись — Look & Lock',
+      'my-profile': 'Мой профиль — Look & Lock',
       schedule: 'Расписание мастера — Look & Lock',
       'master-details': selectedMaster.value
         ? `${selectedMaster.value.name} — Look & Lock`
@@ -89,11 +92,12 @@ function setAuthenticatedUser(user: ApiMeResponse) {
   isAuthenticated.value = true
   userName.value = `${user.first_name} ${user.last_name}`
   userRole.value = user.role
+  currentMasterId.value = user.master_id
 }
 
 function openPage(page: string) {
   if (
-    page === 'schedule' &&
+    (page === 'schedule' || page === 'my-profile') &&
     (!isAuthenticated.value || userRole.value !== 'master')
   ) {
     currentPage.value = 'forbidden'
@@ -123,6 +127,7 @@ function openPage(page: string) {
     'appointments',
     'masters',
     'schedule',
+    'my-profile',
   ]
 
   currentPage.value = knownPages.includes(page)
@@ -141,6 +146,7 @@ function logoutUser() {
   isAuthenticated.value = false
   userRole.value = 'client'
   userName.value = ''
+  currentMasterId.value = null
   selectedBookingService.value = null
   selectedBookingMaster.value = null
   isSelectingMaster.value = false
@@ -259,6 +265,7 @@ onMounted(async () => {
     />
 
     <HomePage
+      :is-master="userRole === 'master'"
       v-if="currentPage === 'home'"
       @navigate="openPage"
     />
@@ -266,6 +273,8 @@ onMounted(async () => {
     <ServicesPage
       v-else-if="currentPage === 'services'"
       :is-admin="userRole === 'admin'"
+      :is-master="userRole === 'master'"
+      :master-id="currentMasterId"
       @book="startBookingFromService"
     />
 
@@ -287,6 +296,11 @@ onMounted(async () => {
       @login="loginUser"
     />
 
+    <MyProfilePage
+      v-else-if="currentPage === 'my-profile' && userRole === 'master'"
+      :master-id="currentMasterId"
+    />
+
     <MasterSchedulePage
       v-else-if="currentPage === 'schedule' && userRole === 'master'"
     />
@@ -302,6 +316,7 @@ onMounted(async () => {
     <MasterDetailsPage
       v-else-if="currentPage === 'master-details' && selectedMaster"
       :master="selectedMaster"
+      :is-master="userRole === 'master'"
       :is-admin="userRole === 'admin'"
       @book="openBooking"
       @photo-updated="updateMasterPhoto"

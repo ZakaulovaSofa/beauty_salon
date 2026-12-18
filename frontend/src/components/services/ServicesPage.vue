@@ -4,6 +4,8 @@ import ServicesTable from './ServicesTable.vue'
 
 defineProps<{
   isAdmin: boolean
+  isMaster: boolean
+  masterId: number | null
 }>()
 
 const emit = defineEmits<{
@@ -18,6 +20,8 @@ const emit = defineEmits<{
 
       <ServicesTable
         :is-admin="isAdmin"
+        :is-master="isMaster"
+        :master-id="masterId"
         @book="emit('book', $event)"
       />
     </section>

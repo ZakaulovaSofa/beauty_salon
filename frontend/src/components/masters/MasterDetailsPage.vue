@@ -13,6 +13,7 @@ import { apiRequest, ApiError } from '../../api/http'
 const props = defineProps<{
   master: Master
   isAdmin: boolean
+  isMaster: boolean
 }>()
 
 const emit = defineEmits<{
@@ -662,7 +663,7 @@ watch(
             </template>
 
             <button
-              v-else
+              v-else-if="!props.isMaster"
               type="button"
               class="master-service-booking"
               @click="bookService(service)"

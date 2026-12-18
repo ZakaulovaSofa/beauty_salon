@@ -1,4 +1,6 @@
 <script setup lang="ts">
+defineProps<{ isMaster: boolean }>()
+
 const emit = defineEmits<{
   navigate: [page: string]
 }>()
@@ -14,7 +16,7 @@ const emit = defineEmits<{
 
       <p class="subtitle">
         Красота, уют и профессиональный уход.
-        Запишитесь онлайн за пару минут.
+        <span v-if="!isMaster">Запишитесь онлайн за пару минут.</span>
       </p>
 
       <div class="advantages">
@@ -30,7 +32,7 @@ const emit = defineEmits<{
           class="booking-button"
           @click="emit('navigate', 'services')"
         >
-          Записаться онлайн
+          {{ isMaster ? 'Посмотреть услуги' : 'Записаться онлайн' }}
         </button>
       </div>
     </section>

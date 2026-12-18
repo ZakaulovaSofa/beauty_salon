@@ -36,6 +36,7 @@ const authorizedNavigation = computed(() => {
     return [
       { title: 'Главная', page: 'home' },
       { title: 'Мастера', page: 'masters' },
+      { title: 'Мой профиль', page: 'my-profile' },
       { title: 'Моё расписание', page: 'schedule' },
       { title: 'Услуги', page: 'services' },
     ]
