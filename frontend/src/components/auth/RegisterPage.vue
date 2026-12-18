@@ -29,6 +29,11 @@ const emit = defineEmits<{
 async function registerUser() {
   if (isSubmitting.value) return
 
+  if (Array.from(password.value).length < 8) {
+    message.value = 'Пароль должен содержать не менее 8 символов'
+    return
+  }
+
   message.value = ''
   isSubmitting.value = true
 
@@ -123,7 +128,7 @@ async function registerUser() {
             id="registerPassword"
             v-model="password"
             type="password"
-            required
+            aria-required="true"
           />
         </div>
 

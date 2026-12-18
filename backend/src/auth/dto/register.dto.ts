@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import { IsNotEmpty, IsString, MaxLength, MinLength } from 'class-validator';
 
 function Trim() {
   return Transform(({ value }: { value: unknown }) =>
@@ -33,10 +33,12 @@ export class RegisterDto {
   @ApiProperty({
     example: 'ExamplePassword123!',
     format: 'password',
-    minLength: 1,
+    minLength: 8,
     writeOnly: true,
   })
   @IsString()
-  @IsNotEmpty()
+  @MinLength(8, {
+    message: 'Пароль должен содержать не менее 8 символов',
+  })
   password!: string;
 }
