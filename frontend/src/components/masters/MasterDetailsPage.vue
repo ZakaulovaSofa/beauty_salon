@@ -441,16 +441,10 @@ watch(
       </h1>
 
       <img
-  v-if="photoUrl"
-  :src="photoUrl"
-  :alt="`Фотография мастера ${props.master.name}`"
-  class="master-profile-photo"
-/>
-
-      <div
-        v-else
-        class="master-profile-photo master-profile-placeholder"
-      ></div>
+        :src="photoUrl || '/masters/placeholder.webp'"
+        :alt="photoUrl ? `Фотография мастера ${props.master.name}` : ''"
+        class="master-profile-photo"
+      />
 <section v-if="props.isAdmin" class="master-photo-admin">
   <h2>Управление фотографией</h2>
 

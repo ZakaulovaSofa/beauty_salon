@@ -24,17 +24,10 @@ const emit = defineEmits<{
 <template>
   <article class="master-card">
     <img
-      v-if="master.avatar"
-      :src="master.avatar"
-      :alt="`Аватар мастера ${master.name}`"
+      :src="master.avatar || '/masters/placeholder.webp'"
+      :alt="master.avatar ? `Аватар мастера ${master.name}` : ''"
       class="master-avatar"
     />
-
-    <div
-      v-else
-      class="master-avatar master-avatar-empty"
-      aria-hidden="true"
-    ></div>
 
     <p class="master-name">
       {{ master.name }}
