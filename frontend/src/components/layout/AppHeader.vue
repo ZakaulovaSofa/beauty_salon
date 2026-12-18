@@ -20,111 +20,58 @@ const navigation = [
   { title: 'Услуги', page: 'services' },
 ]
 
-const authorizedNavigation = computed(() => {
-  // Администратор видит обычную навигацию
-  if (props.userRole === 'admin') {
-  return [
-    { title: 'Главная', page: 'home' },
-    { title: 'Мастера', page: 'masters' },
-    { title: 'Все записи', page: 'appointments' },
-    { title: 'Услуги', page: 'services' },
-  ]
+const roleNavigation = {
+  client: { title: 'Мои записи', page: 'appointments' },
+  master: { title: 'Моё расписание', page: 'schedule' },
+  admin: { title: 'Записи', page: 'appointments' },
 }
 
-  // Навигация мастера
-  if (props.userRole === 'master') {
-    return [
-      { title: 'Главная', page: 'home' },
-      { title: 'Мастера', page: 'masters' },
-      { title: 'Мой профиль', page: 'my-profile' },
-      { title: 'Моё расписание', page: 'schedule' },
-      { title: 'Услуги', page: 'services' },
-    ]
-  }
-
-  // Навигация клиента
-  return [
-    { title: 'Главная', page: 'home' },
-    { title: 'Мастера', page: 'masters' },
-    { title: 'Мои записи', page: 'appointments' },
-    { title: 'Услуги', page: 'services' },
-  ]
-})
+const authorizedNavigation = computed(() => [
+  ...navigation,
+  roleNavigation[props.userRole],
+])
 </script>
 
 <template>
-  <!-- Обычная шапка для посетителей -->
-  <header v-if="!props.isAuthenticated" class="header">
-    <div class="header-main">
-      <a
-        class="logo"
-        href="#home"
-        @click.prevent="emit('navigate', 'home')"
-      >
-        Look & Lock
-      </a>
+  <header class="header">
+    <a class="logo" href="#home" @click.prevent="emit('navigate', 'home')">
+      Look & Lock
+    </a>
 
-      <nav class="navigation">
-        <a
-          v-for="item in navigation"
-          :key="item.page"
-          href="#"
-          @click.prevent="emit('navigate', item.page)"
-        >
-          {{ item.title }}
-        </a>
-      </nav>
-    </div>
-
-    <div class="header-auth">
-      <a href="#login" @click.prevent="emit('navigate', 'login')">
-        Войти
-      </a>
-
-      <a
-        href="#register"
-        @click.prevent="emit('navigate', 'register')"
-      >
-        Зарегистрироваться
-      </a>
-    </div>
-  </header>
-
-  <!-- Шапка авторизованного пользователя -->
-  <header v-else class="header header-authorized">
-    <div class="authorized-header-main">
-      <a
-        class="logo"
-        href="#home"
-        @click.prevent="emit('navigate', 'home')"
-      >
-        Look & Lock
-      </a>
-
-      <nav class="authorized-navigation">
-        <a
-          v-for="item in authorizedNavigation"
-          :key="item.page"
-          href="#"
-          @click.prevent="emit('navigate', item.page)"
-        >
-          {{ item.title }}
-        </a>
-      </nav>
-    </div>
-
-    <div class="authorized-user">
+    <nav class="navigation" aria-label="Основная навигация">
       <button
-        class="authorized-logout"
+        v-for="item in props.isAuthenticated ? authorizedNavigation : navigation"
+        :key="item.page"
         type="button"
-        @click="emit('logout')"
+        @click="emit('navigate', item.page)"
       >
-        Выйти
+        {{ item.title }}
       </button>
+    </nav>
 
-      <span class="authorized-user-name">
-        {{ props.userName }}
-      </span>
+    <div class="header-account">
+      <template v-if="props.isAuthenticated">
+        <button
+          v-if="props.userRole === 'master'"
+          type="button"
+          class="account-name"
+          title="Открыть мой профиль"
+          :aria-label="`${props.userName} — открыть мой профиль`"
+          @click="emit('navigate', 'my-profile')"
+        >
+          {{ props.userName }}
+        </button>
+        <span v-else class="account-name">{{ props.userName }}</span>
+        <button type="button" class="account-action" @click="emit('logout')">
+          Выйти
+        </button>
+      </template>
+      <template v-else>
+        <button type="button" @click="emit('navigate', 'login')">Войти</button>
+        <button type="button" class="account-action" @click="emit('navigate', 'register')">
+          Зарегистрироваться
+        </button>
+      </template>
     </div>
   </header>
 </template>

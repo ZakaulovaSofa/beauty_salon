@@ -49,20 +49,14 @@ a {
   width: 100%;
   min-height: 88px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(16px, 2vw, 40px);
+  padding: 18px 3%;
   background: var(--green);
   position: relative;
   z-index: 2;
   box-shadow: 0 4px 20px rgba(35, 75, 35, 0.045);
-}
-
-.header-main {
-  background: var(--green);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 6% 14px 7%;
-  gap: 35px;
 }
 
 .logo,
@@ -78,60 +72,88 @@ a {
   transition: opacity 0.2s ease;
 }
 
-.logo:hover {
-  opacity: 0.7;
-}
+.logo:hover { opacity: 0.7; }
 
-.navigation {
+.navigation,
+.header-account {
   display: flex;
+  gap: clamp(8px, 0.8vw, 16px);
+}
+
+.header-account {
   align-items: center;
-  gap: clamp(24px, 3.5vw, 52px);
-}
-
-.navigation a {
-  font-size: 15px;
+  color: #193e24;
+  font-size: 17px;
   font-weight: 600;
-  position: relative;
-  transition: color 0.2s ease;
 }
 
-.navigation a::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 100%;
-  bottom: -7px;
-  height: 1px;
-  background: var(--text);
-  transition: right 0.25s ease;
+.header-account .account-name {
+  max-width: 14vw;
+  overflow-wrap: anywhere;
+  text-align: right;
 }
 
-.navigation a:hover::after {
-  right: 0;
+.header-account button.account-name { text-align: center; }
+
+.header button {
+  min-height: 46px;
+  padding: 10px 16px;
+  border: 1px solid #34714530;
+  border-radius: 9px;
+  background: #f6fff6;
+  color: #204e2e;
+  font: 600 17px/1.3 'Manrope', sans-serif;
+  cursor: pointer;
+  transition: background-color 0.18s, color 0.18s;
 }
 
-.header-auth {
-  background: var(--mint);
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  gap: 23px;
-  padding: 14px 32px;
-  border-left: 1px solid rgba(75, 125, 75, 0.08);
+.navigation button {
+  flex: 1 1 auto;
+  padding-inline: 10px;
 }
 
-.header-auth a {
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-  transition: opacity 0.2s ease;
+.header .account-action {
+  background: #28643a;
+  color: white;
 }
 
-.header-auth a:hover {
-  opacity: 0.55;
+.header button:hover {
+  background: #397a43;
+  color: white;
 }
 
+.header .account-action:hover { background: #194b2a; }
+
+.header :focus-visible {
+  outline: 3px solid #194b2a;
+  outline-offset: 3px;
+}
+
+@media (max-width: 1199px) {
+  .header { grid-template-columns: 1fr auto; gap: 14px; }
+  .navigation { grid-column: 1 / -1; grid-row: 2; }
+  .header-account .account-name { max-width: 42vw; }
+}
+
+@media (max-width: 720px) {
+  .header { padding: 14px 3%; gap: 10px; }
+  .header button, .header-account { font-size: 16px; }
+  .header button { padding: 9px 10px; }
+  .logo { font-size: 36px; }
+  .navigation { flex-wrap: wrap; }
+  .navigation button { flex: 1 1 28%; }
+}
+
+@media (max-width: 540px) {
+  .header { grid-template-columns: minmax(0, 1fr); }
+  .logo { justify-self: center; }
+  .navigation { grid-row: auto; }
+  .navigation button { flex-basis: 42%; }
+  .header-account { justify-content: center; gap: 12px; }
+  .header-account .account-name { max-width: none; text-align: left; }
+  .header-account button { flex-grow: 1; }
+  .header-account .account-name + button { flex: none; }
+}
 
 /* MAIN */
 
@@ -308,21 +330,6 @@ a {
 /* RESPONSIVE */
 
 @media (max-width: 850px) {
-  .header {
-    grid-template-columns: 1fr;
-  }
-
-  .header-main {
-    flex-wrap: wrap;
-    padding: 18px 5%;
-  }
-
-  .header-auth {
-    flex-direction: row;
-    gap: 30px;
-    padding: 14px;
-  }
-
   .main {
     padding: 60px 5%;
   }
@@ -337,32 +344,6 @@ a {
 }
 
 @media (max-width: 560px) {
-  .header-auth {
-  flex-direction: row;
-  gap: 30px;
-  padding: 15px;
-  border-left: none;
-  border-top: 1px solid rgba(75, 125, 75, 0.08);
-}
-
-  .logo {
-    font-size: 43px;
-  }
-
-  .navigation {
-    width: 100%;
-    justify-content: space-between;
-    gap: 12px;
-  }
-
-  .navigation a {
-    font-size: 14px;
-  }
-
-  .header-auth a {
-    font-size: 13px;
-  }
-
   .main {
     padding: 48px 5%;
   }
@@ -698,73 +679,7 @@ a {
 }
 
 
-/* AUTHORIZED HEADER */
-
-.header.header-authorized {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 230px;
-  align-items: stretch;
-  gap: 0;
-  padding: 0;
-  background: transparent;
-}
-
-.authorized-header-main {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: 48px;
-  padding: 22px 7%;
-  background: var(--green);
-}
-
-.authorized-navigation {
-  display: grid;
-  grid-template-columns: repeat(2, max-content);
-  grid-template-rows: repeat(2, auto);
-  align-items: center;
-  gap: 12px 42px;
-}
-
-.authorized-navigation a {
-  color: var(--text);
-  font-size: 15px;
-  text-decoration: none;
-}
-
-.authorized-navigation a:hover {
-  text-decoration: underline;
-}
-
-.authorized-user {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 9px;
-  padding: 15px;
-  background: var(--mint);
-}
-
-.authorized-logout {
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--text);
-  font-family: inherit;
-  font-size: 15px;
-  cursor: pointer;
-}
-
-.authorized-logout:hover {
-  text-decoration: underline;
-}
-
-.authorized-user-name {
-  color: var(--text);
-  font-size: 15px;
-  font-weight: 600;
-}
+/* PLACEHOLDER PAGE */
 
 .placeholder-page {
   flex: 1;
@@ -780,28 +695,6 @@ a {
 .placeholder-page p {
   color: var(--muted);
 }
-
-@media (max-width: 760px) {
-  .header.header-authorized {
-    grid-template-columns: 1fr;
-  }
-
-  .authorized-header-main {
-    grid-template-columns: 1fr;
-    justify-items: center;
-    gap: 22px;
-  }
-
-  .authorized-navigation {
-    justify-content: center;
-    gap: 14px 28px;
-  }
-
-  .authorized-user {
-    padding: 12px;
-  }
-}
-
 
 /* APPOINTMENTS PAGE */
 
@@ -1805,17 +1698,6 @@ a {
     gap: 12px;
   }
 }
-
-.header.header-authorized {
-  grid-template-columns: 70% 30%;
-}
-
-@media (max-width: 760px) {
-  .header.header-authorized {
-    grid-template-columns: 1fr;
-  }
-}
-
 
 /* ERROR PAGES */
 
