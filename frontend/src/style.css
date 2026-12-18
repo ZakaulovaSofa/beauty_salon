@@ -424,95 +424,11 @@ a {
   letter-spacing: -1px;
 }
 
-.services-table {
-  width: 100%;
-  padding: 18px 24px;
-  background: var(--pale-green);
-  border-radius: 0;
-}
-
-.service-row {
-  display: grid;
-  grid-template-columns: 1.2fr 2.2fr 0.8fr 0.8fr 1fr;
-  align-items: center;
-  gap: 20px;
-  min-height: 82px;
-}
-
-.service-name {
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.service-description {
-  margin: 0;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.service-price,
-.service-duration {
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.service-booking {
-  min-height: 40px;
-  padding: 8px 15px;
-  border: 1px solid rgba(90, 145, 90, 0.2);
-  border-radius: 3px;
-  background: var(--green);
-  color: var(--text);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.2s ease;
-}
-
-.service-booking:hover {
-  background: #A7DFA7;
-}
-
-@media (max-width: 850px) {
-  .service-row {
-    grid-template-columns: 1fr 1.5fr 0.8fr;
-    gap: 12px;
-    padding: 15px 0;
-  }
-
-  .service-duration,
-  .service-booking {
-    grid-column: auto;
-  }
-}
-
 @media (max-width: 560px) {
   .services-main {
     padding: 45px 5%;
   }
-
-  .services-table {
-    padding: 12px 16px;
-  }
-
-  .service-row {
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    padding: 18px 0;
-  }
-
-  .service-description {
-    grid-column: 1 / -1;
-  }
-
-  .service-booking {
-    grid-column: 1 / -1;
-  }
 }
-
 
 /* AUTH PAGE */
 
@@ -1032,87 +948,45 @@ a {
   font-weight: 400;
 }
 
+.master-profile {
+  --card-radius: 22px;
+  display: grid;
+  grid-template-columns: clamp(150px, 18vw, 220px) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(24px, 3vw, 44px);
+  padding: clamp(20px, 3vw, 36px);
+  overflow-wrap: anywhere;
+}
+
 .master-profile-photo {
-  width: 300px;
-  max-width: 85vw;
-  height: 320px;
-  margin: 0 auto;
-  background: #CCCCCC;
-  border-radius: 0;
-  object-fit: cover;
   display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  object-fit: cover;
 }
 
-.master-description {
-  width: 90%;
-  margin: 30px auto 0;
-  padding: 16px;
-  background: #E5F6E5;
+.master-profile h1 {
+  margin: 0;
+  font-size: clamp(23px, 2.4vw, 34px);
+  line-height: 1.25;
+  font-weight: 800;
 }
 
-.master-description h2,
-.master-services h2 {
-  margin: 0 0 12px;
-  font-size: 19px;
-  font-weight: 400;
-}
-
-.master-description p {
-  margin: 8px 0 0;
-  font-size: 14px;
+.master-profile p {
+  margin: 12px 0 0;
   line-height: 1.6;
+  white-space: pre-line;
 }
 
 .master-services {
-  width: 90%;
-  margin: 28px auto 0;
+  margin-top: 36px;
 }
 
-.master-services-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.master-service-row {
-  display: grid;
-  grid-template-columns: 1.1fr 2fr 0.8fr 0.7fr auto;
-  align-items: center;
-  gap: 15px;
-  min-height: 42px;
-  padding: 6px 12px;
-  background: #E5F6E5;
-  font-size: 14px;
-}
-
-.master-service-row strong {
-  font-weight: 600;
-}
-
-.master-service-description {
-  line-height: 1.4;
-}
-
-.master-service-price,
-.master-service-duration {
-  white-space: nowrap;
-}
-
-.master-service-booking {
-  min-width: 105px;
-  min-height: 32px;
-  padding: 6px 12px;
-  border: none;
-  border-radius: 0;
-  background: var(--green);
-  color: var(--text);
-  font-family: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.master-service-booking:hover {
-  background: #A7DFA7;
+.master-services h2 {
+  margin: 0 0 16px;
+  font-size: 24px;
+  font-weight: 700;
 }
 
 .master-no-services {
@@ -1149,37 +1023,22 @@ a {
   text-decoration: underline;
 }
 
-@media (max-width: 850px) {
-  .master-service-row {
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    padding: 12px;
-  }
-
-  .master-service-description {
-    grid-column: 1 / -1;
-  }
-
-  .master-service-booking {
-    grid-column: 1 / -1;
-  }
-}
-
 @media (max-width: 560px) {
   .master-details-main {
     padding: 35px 4% 50px;
   }
 
-  .master-description,
-  .master-services {
-    width: 100%;
+  .master-profile {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    text-align: center;
+    gap: 16px;
   }
 
   .master-profile-photo {
-    height: 300px;
+    width: 144px;
   }
 }
-
 
 /* BOOKING PAGE */
 
@@ -1824,6 +1683,7 @@ a {
 
 .service-name {
   font-size: 19px;
+  font-weight: 700;
   line-height: 1.4;
   color: #34302f;
 }
@@ -1836,14 +1696,24 @@ a {
   line-height: 1.6;
 }
 
-.service-price {
+.service-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  width: 100%;
   margin-top: 8px;
+}
+
+.service-price {
   color: #34302f;
   font-size: 20px;
   font-weight: 600;
 }
 
 .service-duration {
+  font-weight: 600;
   color: #77706e;
   font-size: 14px;
 }
@@ -1868,7 +1738,6 @@ a {
 
 .service-admin-actions button,
 .service-create,
-.service-booking,
 .service-form-actions button {
   padding: 10px 14px;
   border: 1px solid #d9534f;
@@ -1881,7 +1750,6 @@ a {
 
 .service-edit,
 .service-create,
-.service-booking,
 .service-form-actions button[type="submit"] {
   background: #d9534f;
   color: #ffffff;
@@ -1889,7 +1757,6 @@ a {
 
 .service-edit:hover,
 .service-create:hover,
-.service-booking:hover,
 .service-form-actions button[type="submit"]:hover {
   background: #bd403c;
 }

@@ -23,31 +23,34 @@ const emit = defineEmits<{
       {{ service.description }}
     </p>
 
-    <span class="service-price">{{ service.price }} ₽</span>
-
-    <span class="service-duration">{{ service.duration }} мин</span>
-
-    <span v-if="isAdmin" class="service-status">
-      {{ service.status === 'inactive' ? 'Неактивна' : 'Активна' }}
-    </span>
-
-    <div v-if="isAdmin" class="service-admin-actions">
-      <button
-        class="service-edit"
-        type="button"
-        @click="emit('edit', service)"
-      >
-        Изменить
-      </button>
-
-      <button
-        class="service-toggle-status"
-        type="button"
-        @click="emit('changeStatus', service)"
-      >
-        {{ service.status === 'inactive' ? 'Активировать' : 'Деактивировать' }}
-      </button>
+    <div class="service-meta">
+      <span class="service-price">{{ service.price }} ₽</span>
+      <span class="service-duration">{{ service.duration }} мин</span>
     </div>
+
+    <slot v-if="isAdmin" name="admin">
+      <span class="service-status">
+        {{ service.status === 'inactive' ? 'Неактивна' : 'Активна' }}
+      </span>
+
+      <div class="service-admin-actions">
+        <button
+          class="service-edit"
+          type="button"
+          @click="emit('edit', service)"
+        >
+          Изменить
+        </button>
+
+        <button
+          class="service-toggle-status"
+          type="button"
+          @click="emit('changeStatus', service)"
+        >
+          {{ service.status === 'inactive' ? 'Активировать' : 'Деактивировать' }}
+        </button>
+      </div>
+    </slot>
 
     <span v-if="isMaster && provided && service.status === 'active'" class="provided-service">
       Вы оказываете эту услугу!
@@ -55,7 +58,7 @@ const emit = defineEmits<{
 
     <button
       v-if="!isMaster && !isAdmin && service.status !== 'inactive'"
-      class="service-booking"
+      class="site-button service-booking"
       type="button"
       @click="emit('book', service)"
     >

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import ServiceRow from '../services/ServiceRow.vue'
 
 import type {
   Master,
@@ -437,15 +438,19 @@ watch(
   <main class="master-details-main">
     <section class="master-details-content">
 
-      <h1>
-        {{ props.master.name }} – {{ props.master.position }}
-      </h1>
+      <header class="catalog-card master-profile">
+        <img
+          :src="photoUrl || '/masters/placeholder.webp'"
+          :alt="photoUrl ? `Фотография мастера ${props.master.name}` : ''"
+          class="master-profile-photo"
+        />
+        <div>
+          <h1>Мастер – {{ props.master.name }}</h1>
+          <p>{{ props.master.specialization || 'Описание пока не добавлено.' }}</p>
+          <p class="master-experience">Стаж: {{ props.master.experience }}</p>
+        </div>
+      </header>
 
-      <img
-        :src="photoUrl || '/masters/placeholder.webp'"
-        :alt="photoUrl ? `Фотография мастера ${props.master.name}` : ''"
-        class="master-profile-photo"
-      />
 <section v-if="props.isAdmin" class="master-photo-admin">
   <h2>Управление фотографией</h2>
 
@@ -496,13 +501,6 @@ watch(
     {{ photoMessage }}
   </p>
 </section>
-      <section class="master-description">
-        <h2>Описание:</h2>
-
-        <p>
-          {{ props.master.specialization || 'Описание пока не добавлено.' }}
-        </p>
-      </section>
       <section v-if="props.isAdmin" class="master-working-hours">
         <h2>Рабочее расписание мастера</h2>
 
@@ -603,28 +601,18 @@ watch(
 
         <div
           v-if="!isLoading && !errorMessage && visibleServices.length > 0"
-          class="master-services-list"
+          class="services-table"
         >
-          <div
+          <ServiceRow
             v-for="service in visibleServices"
             :key="service.id"
-            class="master-service-row"
+            :service="service"
+            :is-admin="props.isAdmin"
+            :is-master="props.isMaster"
+            :provided="false"
+            @book="bookService"
           >
-            <strong>{{ service.name }}</strong>
-
-            <span class="master-service-description">
-              {{ service.description }}
-            </span>
-
-            <span class="master-service-price">
-              {{ service.price.toLocaleString('ru-RU') }} ₽
-            </span>
-
-            <span class="master-service-duration">
-              {{ service.duration }} мин
-            </span>
-
-            <template v-if="props.isAdmin">
+            <template #admin>
               <span
                 class="master-service-assignment-status"
                 :class="{
@@ -661,16 +649,7 @@ watch(
                 }}
               </button>
             </template>
-
-            <button
-              v-else-if="!props.isMaster"
-              type="button"
-              class="master-service-booking"
-              @click="bookService(service)"
-            >
-              Записаться
-            </button>
-          </div>
+          </ServiceRow>
         </div>
 
         <p
