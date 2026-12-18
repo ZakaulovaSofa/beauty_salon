@@ -39,6 +39,7 @@ const isLoadingSlots = ref(false)
 const availabilityError = ref('')
 
 const errorMessage = ref('')
+const conflict = ref<ApiError['conflictingAppointment']>()
 const showConfirmation = ref(false)
 const isConfirmed = ref(false)
 const isSubmitting = ref(false)
@@ -133,6 +134,7 @@ watch(
 
 function handleDateChange() {
   selectedTime.value = ''
+  conflict.value = undefined
   errorMessage.value = ''
   showConfirmation.value = false
   isConfirmed.value = false
@@ -154,6 +156,7 @@ function saveBooking() {
     return
   }
 
+  conflict.value = undefined
   errorMessage.value = ''
   isConfirmed.value = false
   showConfirmation.value = true
@@ -176,6 +179,7 @@ async function confirmBooking() {
   }
 
   isSubmitting.value = true
+  conflict.value = undefined
   errorMessage.value = ''
 
   try {
@@ -216,11 +220,13 @@ async function confirmBooking() {
         errorMessage.value =
           'Создавать записи могут только клиенты.'
       } else {
+        conflict.value = error.conflictingAppointment
         errorMessage.value = error.message
       }
 
       // Если время заняли, обновляем свободные интервалы.
       if (error.status === 409) {
+        showConfirmation.value = false
         await loadAvailability()
       }
     } else {
@@ -318,7 +324,7 @@ async function confirmBooking() {
                   selectedTime === slot.start_time
               }"
               :aria-pressed="selectedTime === slot.start_time"
-              @click="selectedTime = slot.start_time; errorMessage = ''"
+              @click="selectedTime = slot.start_time; conflict = undefined; errorMessage = ''"
             >
               {{ formatTime(slot.start_time) }}–{{ formatTime(slot.end_time) }}
             </button>
@@ -333,7 +339,21 @@ async function confirmBooking() {
           </div>
         </div>
 
-        <p v-if="errorMessage" class="booking-error" role="alert">
+        <section v-if="conflict" class="booking-conflict" role="alert">
+          <h2>{{ errorMessage }}</h2>
+          <div class="appointment-card">
+            <div class="appointment-info">
+              <strong>{{ conflict.service }}</strong>
+              <span>Мастер: {{ conflict.master }}</span>
+              <span>{{ formatDate(conflict.start_time.slice(0, 10)) }}</span>
+            </div>
+            <div class="appointment-details">
+              <strong>{{ formatTime(conflict.start_time) }}–{{ formatTime(conflict.end_time) }}</strong>
+            </div>
+          </div>
+        </section>
+
+        <p v-else-if="errorMessage" class="booking-error" role="alert">
           {{ errorMessage }}
         </p>
       </div>
@@ -341,7 +361,7 @@ async function confirmBooking() {
       <button
         class="booking-save"
         type="button"
-        :disabled="isLoadingSlots || availableSlots.length === 0"
+        :disabled="!!conflict || isLoadingSlots || availableSlots.length === 0"
         @click="saveBooking"
       >
         Сохранить

@@ -190,7 +190,7 @@ export class AppointmentsController {
   @ApiNotFoundResponse({ description: 'Связка мастера и услуги не найдена' })
   @ApiConflictResponse({
     description:
-      'Комбинация недоступна, слот занят или не соответствует расписанию',
+      'Комбинация недоступна, у клиента есть пересекающаяся запись, слот занят или не соответствует расписанию',
   })
   create(
     @Body() dto: CreateAppointmentDto,

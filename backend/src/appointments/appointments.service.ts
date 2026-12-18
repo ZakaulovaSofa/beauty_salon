@@ -134,15 +134,52 @@ export class AppointmentsService {
         );
       }
 
+      // The client row locked above serializes bookings across different masters.
+      const overlap = {
+        status: {
+          [Op.in]: [AppointmentStatus.PLANNED, AppointmentStatus.COMPLETED],
+        },
+        startTime: { [Op.lt]: endTime },
+        endTime: { [Op.gt]: startTime },
+      };
+      const existing = await this.appointments.findOne({
+        attributes: ['startTime', 'endTime'],
+        where: { ...overlap, clientId: client.id },
+        order: [['startTime', 'ASC']],
+        include: [{
+          association: 'masterService',
+          attributes: ['id'],
+          include: [
+            { association: 'service', attributes: ['name'] },
+            {
+              association: 'master',
+              attributes: ['id'],
+              include: [{ association: 'user', attributes: ['firstName', 'lastName'] }],
+            },
+          ],
+        }],
+        transaction,
+      });
+      if (existing) {
+        const { service, master } = existing.masterService;
+        const start = this.toSalonIso(existing.startTime);
+        const end = this.toSalonIso(existing.endTime);
+        throw new ConflictException({
+          statusCode: 409,
+          error: 'Conflict',
+          message: 'В это время вы уже записаны на услугу:',
+          conflictingAppointment: {
+            service: service.name,
+            master: `${master.user.firstName} ${master.user.lastName}`,
+            start_time: start,
+            end_time: end,
+          },
+        });
+      }
+
       const bookings = await this.appointments.findAll({
         attributes: ['startTime', 'endTime'],
-        where: {
-          status: {
-            [Op.in]: [AppointmentStatus.PLANNED, AppointmentStatus.COMPLETED],
-          },
-          startTime: { [Op.lt]: endTime },
-          endTime: { [Op.gt]: startTime },
-        },
+        where: overlap,
         include: [
           {
             model: MasterService,

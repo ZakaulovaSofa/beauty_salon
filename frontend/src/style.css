@@ -1424,7 +1424,36 @@ a {
   outline: 1px solid #679F67;
 }
 
+.booking-conflict {
+  margin-top: 22px;
+}
+
+.booking-conflict h2 {
+  margin: 0 0 12px;
+  color: #963C23;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.booking-conflict .appointment-card {
+  background: var(--white);
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+
+.booking-conflict .appointment-details {
+  color: #286128;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .booking-conflict .appointment-card {
+    padding: 16px;
+  }
+}
+
 .booking-error {
+  white-space: pre-line;
   margin: 15px 0 0;
   color: #E53935;
   font-size: 13px;

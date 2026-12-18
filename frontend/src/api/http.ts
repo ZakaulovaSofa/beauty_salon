@@ -15,13 +15,23 @@ export function clearAccessToken(): void {
   sessionStorage.removeItem(TOKEN_KEY)
 }
 
+export interface ConflictingAppointment {
+  service: string
+  master: string
+  start_time: string
+  end_time: string
+}
+
 export class ApiError extends Error {
   status: number
 
-  constructor(message: string, status: number) {
+  conflictingAppointment?: ConflictingAppointment
+
+  constructor(message: string, status: number, conflict?: ConflictingAppointment) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.conflictingAppointment = conflict
   }
 }
 
@@ -60,10 +70,13 @@ export async function apiRequest<T>(
   }
 
   if (!response.ok) {
+    let conflict: ConflictingAppointment | undefined
     let message = 'Произошла ошибка при выполнении запроса.'
 
     try {
       const data = await response.json()
+
+      if (response.status === 409) conflict = data.conflictingAppointment
 
       if (Array.isArray(data.message)) {
         message = data.message.join('. ')
@@ -74,7 +87,7 @@ export async function apiRequest<T>(
       // Сервер мог вернуть ответ без JSON.
     }
 
-    throw new ApiError(message, response.status)
+    throw new ApiError(message, response.status, conflict)
   }
 
   if (response.status === 204) {
