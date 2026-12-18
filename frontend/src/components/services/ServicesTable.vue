@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 
-import type { ApiMasterService, ApiService, Service } from '../../types'
+import type { ApiService, Service } from '../../types'
 import { apiRequest, ApiError } from '../../api/http'
 
 import ServiceRow from './ServiceRow.vue'
@@ -201,33 +201,53 @@ async function changeServiceStatus(service: Service) {
   }
 }
 
-const providedIds = ref(new Set<number>())
+const mineOnly = ref(false)
+const myServices = ref<Service[]>([])
+const loadingMine = ref(false)
 const assignmentError = ref(false)
+const providedIds = computed(() => new Set(myServices.value.map(service => service.id)))
+const visibleServices = computed(() => mineOnly.value ? myServices.value : services.value)
+const retryMine = ref(0)
 
-watch(() => props.isMaster ? props.masterId : null, async (id, _, onCleanup) => {
-  providedIds.value = new Set()
-  assignmentError.value = false
-  if (id === null) return
+watch(
+  [() => props.isMaster ? props.masterId : null, retryMine],
+  async ([id], previous, onCleanup) => {
+    if (id !== previous[0]) mineOnly.value = false
+    myServices.value = []
+    assignmentError.value = false
+    loadingMine.value = id !== null
+    if (id === null) return
 
-  let stale = false
-  onCleanup(() => { stale = true })
-  try {
-    const links = await apiRequest<ApiMasterService[]>(`/masters/${id}/services`)
-    if (stale) return
-    providedIds.value = new Set(links
-      .filter(link => link.status === 'active' && link.service.status === 'active')
-      .map(link => link.service_id))
-  } catch (error) {
-    if (!stale && !(error instanceof ApiError && error.status === 404)) {
-      assignmentError.value = true
+    let stale = false
+    onCleanup(() => { stale = true })
+    try {
+      const result = await apiRequest<ApiService[]>(`/services?master_id=${id}`)
+      if (!stale) myServices.value = result.map(mapApiService)
+    } catch {
+      if (!stale) assignmentError.value = true
+    } finally {
+      if (!stale) loadingMine.value = false
     }
-  }
-}, { immediate: true })
+  },
+  { immediate: true },
+)
 
 onMounted(loadServices)
 </script>
 
 <template>
+  <button
+    v-if="isMaster && masterId !== null"
+    type="button"
+    class="mine-switch"
+    role="switch"
+    :aria-checked="mineOnly"
+    @click="mineOnly = !mineOnly"
+  >
+    <span aria-hidden="true"></span>
+    Мои услуги
+  </button>
+
   <div v-if="isAdmin" class="services-admin-toolbar">
     <button
       type="button"
@@ -310,24 +330,21 @@ onMounted(loadServices)
   </p>
 
   <p v-if="assignmentError" role="status">
-    Не удалось определить, какие услуги вы оказываете.
+    Не удалось загрузить ваши услуги.
+    <button class="site-button" type="button" @click="retryMine++">Повторить</button>
   </p>
 
-  <p v-if="isLoading" role="status">
+  <p v-if="mineOnly ? loadingMine : isLoading" role="status">
     Загрузка услуг...
   </p>
 
-  <p v-else-if="errorMessage" role="alert">
+  <p v-else-if="!mineOnly && errorMessage" role="alert">
     {{ errorMessage }}
   </p>
 
-  <p v-else-if="services.length === 0">
-    Пока нет доступных услуг.
-  </p>
-
-  <div v-else class="services-table">
+  <div v-else-if="visibleServices.length" class="services-table">
     <ServiceRow
-      v-for="service in services"
+      v-for="service in visibleServices"
       :key="service.id"
       :service="service"
       :is-admin="isAdmin"
@@ -338,4 +355,51 @@ onMounted(loadServices)
       @book="emit('book', $event)"
     />
   </div>
+  <p v-else-if="!mineOnly || !assignmentError" class="services-empty" role="status">
+    {{ mineOnly ? 'Вам пока не назначены активные услуги.' : 'Пока нет доступных услуг.' }}
+  </p>
 </template>
+
+<style scoped>
+.mine-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 9px 16px;
+  border: 1px solid #cce3cf;
+  border-radius: 12px;
+  background: #f6fff6;
+  color: #204e2e;
+  font: 600 16px 'Manrope', sans-serif;
+  cursor: pointer;
+}
+.mine-switch:hover { background: var(--pale-green); }
+.mine-switch:focus-visible { outline: 3px solid #28643a; outline-offset: 3px; }
+.mine-switch span {
+  width: 44px;
+  padding: 3px;
+  border-radius: 16px;
+  background: #78867c;
+}
+.mine-switch span::before {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: white;
+}
+.mine-switch[aria-checked="true"] span { background: #28643a; }
+.mine-switch[aria-checked="true"] span::before { transform: translateX(20px); }
+@media (prefers-reduced-motion: no-preference) {
+  .mine-switch span::before { transition: transform .18s ease; }
+}
+.services-empty {
+  margin: 24px 0 0;
+  padding: 24px;
+  background: var(--pale-green);
+  border-radius: 16px;
+  text-align: center;
+}
+</style>

@@ -12,6 +12,7 @@ import type {
 import { apiRequest, ApiError } from '../../api/http'
 
 interface AppointmentView extends Appointment {
+  clientName: string
   startTime: string
   endTime: string
 }
@@ -25,6 +26,12 @@ const emit = defineEmits<{
 }>()
 
 const isAdmin = props.userRole === 'admin'
+const isMaster = props.userRole === 'master'
+const pageTitle = {
+  master: 'Моё расписание',
+  client: 'Мои записи',
+  admin: 'Все записи',
+}[props.userRole]
 
 const appointments = ref<AppointmentView[]>([])
 const isLoading = ref(true)
@@ -73,7 +80,7 @@ const sortedAppointments = computed(() => {
 })
 
 function canCancel(appointment: AppointmentView): boolean {
-  if (appointment.status !== 'upcoming') {
+  if (isMaster || appointment.status !== 'upcoming') {
     return false
   }
 
@@ -193,6 +200,7 @@ async function loadAppointments() {
     appointments.value = result.map((item) => ({
       id: item.id,
       serviceName: item.service.name,
+      clientName: `${item.client.first_name} ${item.client.last_name}`,
       masterName: `${item.master.first_name} ${item.master.last_name}`,
       date: formatDate(item.start_time),
       time: `${item.start_time.slice(11, 16)}–${item.end_time.slice(11, 16)}`,
@@ -282,7 +290,7 @@ onMounted(loadAppointments)
 <template>
   <main class="appointments-main">
     <section class="appointments-content" :class="{ 'client-visits': !isAdmin }">
-      <h1>{{ isAdmin ? 'Все записи' : 'Мои записи' }}</h1>
+      <h1>{{ pageTitle }}</h1>
 
       <p v-if="isAdmin" class="appointments-subtitle">
         Здесь вы можете просматривать и обрабатывать записи клиентов.
@@ -379,7 +387,8 @@ onMounted(loadAppointments)
           <div class="appointment-info">
             <strong>{{ appointment.serviceName }}</strong>
 
-            <span>Мастер: {{ appointment.masterName }}</span>
+            <span v-if="isMaster">Клиент: {{ appointment.clientName }}</span>
+            <span v-else>Мастер: {{ appointment.masterName }}</span>
 
             <span v-if="isAdmin">
               {{ appointment.date }} в {{ appointment.time }}
@@ -453,12 +462,13 @@ onMounted(loadAppointments)
           {{ isAdmin ? 'Записей пока нет' : 'У вас пока нет записей' }}
         </h2>
 
-        <p v-if="!isAdmin">
+        <p v-if="isMaster">Здесь появятся записи клиентов на ваши услуги.</p>
+        <p v-else-if="!isAdmin">
           Выберите услугу и запишитесь к одному из наших мастеров.
         </p>
 
         <button
-          v-if="!isAdmin"
+          v-if="props.userRole === 'client'"
           type="button"
           class="site-button account-action"
           @click="emit('navigate', 'services')"

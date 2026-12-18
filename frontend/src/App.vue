@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import AppointmentsPage from './components/appointments/AppointmentsPage.vue'
 
 import type {
@@ -49,6 +49,42 @@ const selectedBookingMaster = ref<Master | null>(null)
 const isSelectingMaster = ref(false)
 const appointments = ref<Appointment[]>([])
 
+// Сохраняем открытые каталоги вместе с пагинацией и позицией прокрутки.
+const previousViews = ref<Array<{ page: string; scroll: number; selecting: boolean }>>([])
+let selectionRequest = 0
+
+function keepView(page: string) {
+  return currentPage.value === page || previousViews.value.some(view => view.page === page)
+}
+
+const selectionServiceId = computed(() =>
+  isSelectingMaster.value || previousViews.value.some(view => view.selecting)
+    ? selectedBookingService.value?.id ?? null
+    : null,
+)
+
+function enterView(page: string) {
+  previousViews.value.push({
+    page: currentPage.value,
+    scroll: window.scrollY,
+    selecting: isSelectingMaster.value,
+  })
+  currentPage.value = page
+  void nextTick(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+}
+
+function goBack() {
+  const view = previousViews.value.pop()
+  if (!view) return
+  selectionRequest++
+  currentPage.value = view.page
+  isSelectingMaster.value = view.selecting
+  selectedBookingMaster.value = null
+  if (!view.selecting) selectedBookingService.value = null
+  if (view.page !== 'master-details') selectedMaster.value = null
+  void nextTick(() => window.scrollTo({ top: view.scroll, behavior: 'instant' }))
+}
+
 watch(
   () => [
     currentPage.value,
@@ -96,6 +132,10 @@ function setAuthenticatedUser(user: ApiMeResponse) {
 }
 
 function openPage(page: string) {
+  selectionRequest++
+  previousViews.value = []
+  isSelectingMaster.value = false
+
   if (
     (page === 'schedule' || page === 'my-profile') &&
     (!isAuthenticated.value || userRole.value !== 'master')
@@ -113,10 +153,6 @@ function openPage(page: string) {
   ) {
     currentPage.value = 'forbidden'
     return
-  }
-
-  if (page !== 'masters') {
-    isSelectingMaster.value = false
   }
 
   const knownPages = [
@@ -137,7 +173,7 @@ function openPage(page: string) {
 
 function loginUser(user: ApiMeResponse) {
   setAuthenticatedUser(user)
-  currentPage.value = 'home'
+  openPage('home')
 }
 
 function logoutUser() {
@@ -150,7 +186,7 @@ function logoutUser() {
   selectedBookingService.value = null
   selectedBookingMaster.value = null
   isSelectingMaster.value = false
-  currentPage.value = 'home'
+  openPage('home')
 }
 
 function openMasterDetails(master: Master) {
@@ -158,7 +194,7 @@ function openMasterDetails(master: Master) {
   selectedBookingService.value = null
   selectedBookingMaster.value = null
   selectedMaster.value = master
-  currentPage.value = 'master-details'
+  enterView('master-details')
 }
 
 function updateMasterPhoto(photoUrl: string | null) {
@@ -172,8 +208,8 @@ function updateMasterPhoto(photoUrl: string | null) {
 function startBookingFromService(service: Service) {
   selectedBookingService.value = service
   selectedBookingMaster.value = null
+  enterView('masters')
   isSelectingMaster.value = true
-  currentPage.value = 'masters'
 }
 
 async function selectMasterForBooking(master: Master) {
@@ -183,11 +219,13 @@ async function selectMasterForBooking(master: Master) {
     return
   }
 
+  const request = ++selectionRequest
   try {
     const links = await apiRequest<ApiMasterService[]>(
       `/masters/${master.id}/services`,
     )
 
+    if (request !== selectionRequest) return
     const masterService = links.find(
       (link) =>
         link.service_id === service.id &&
@@ -212,9 +250,10 @@ async function selectMasterForBooking(master: Master) {
     }
 
     selectedBookingMaster.value = master
+    enterView('booking')
     isSelectingMaster.value = false
-    currentPage.value = 'booking'
   } catch (error) {
+    if (request !== selectionRequest) return
     window.alert(
       error instanceof ApiError
         ? error.message
@@ -227,7 +266,7 @@ function openBooking(service: Service, master: Master) {
   selectedBookingService.value = service
   selectedBookingMaster.value = master
   isSelectingMaster.value = false
-  currentPage.value = 'booking'
+  enterView('booking')
 }
 
 function addAppointment(appointment: Appointment) {
@@ -264,18 +303,45 @@ onMounted(async () => {
       @logout="logoutUser"
     />
 
-    <HomePage
-      :is-master="userRole === 'master'"
-      v-if="currentPage === 'home'"
-      @navigate="openPage"
-    />
+    <div v-if="previousViews.length" class="page-back" :class="{ 'booking-back': currentPage === 'booking' }">
+      <button class="site-button" type="button" @click="goBack">
+        <span aria-hidden="true">←</span> Назад
+      </button>
+    </div>
 
     <ServicesPage
-      v-else-if="currentPage === 'services'"
+      v-show="currentPage === 'services'"
+      v-if="keepView('services')"
       :is-admin="userRole === 'admin'"
       :is-master="userRole === 'master'"
       :master-id="currentMasterId"
       @book="startBookingFromService"
+    />
+
+    <MastersPage
+      v-show="currentPage === 'masters'"
+      v-if="keepView('masters')"
+      :is-admin="userRole === 'admin'"
+      :key="selectionServiceId ?? 'catalog'"
+      :service-id="selectionServiceId"
+      @open-master="openMasterDetails"
+      @select-master="selectMasterForBooking"
+    />
+
+    <MasterDetailsPage
+      v-show="currentPage === 'master-details'"
+      v-if="keepView('master-details') && selectedMaster"
+      :master="selectedMaster"
+      :is-master="userRole === 'master'"
+      :is-admin="userRole === 'admin'"
+      @book="openBooking"
+      @photo-updated="updateMasterPhoto"
+    />
+
+    <HomePage
+      :is-master="userRole === 'master'"
+      v-if="currentPage === 'home'"
+      @navigate="openPage"
     />
 
     <AppointmentsPage
@@ -305,23 +371,6 @@ onMounted(async () => {
       v-else-if="currentPage === 'schedule' && userRole === 'master'"
     />
 
-    <MastersPage
-      v-else-if="currentPage === 'masters'"
-      :is-admin="userRole === 'admin'"
-      :service-id="isSelectingMaster ? selectedBookingService?.id ?? null : null"
-      @open-master="openMasterDetails"
-      @select-master="selectMasterForBooking"
-    />
-
-    <MasterDetailsPage
-      v-else-if="currentPage === 'master-details' && selectedMaster"
-      :master="selectedMaster"
-      :is-master="userRole === 'master'"
-      :is-admin="userRole === 'admin'"
-      @book="openBooking"
-      @photo-updated="updateMasterPhoto"
-    />
-
     <BookingPage
       v-else-if="
         currentPage === 'booking' &&
@@ -335,10 +384,34 @@ onMounted(async () => {
     />
 
     <ForbiddenPage v-else-if="currentPage === 'forbidden'" />
-    <NotFoundPage v-else />
+    <NotFoundPage v-else-if="currentPage === 'not-found'" />
 
     <AppFooter
       v-if="currentPage !== 'forbidden' && currentPage !== 'not-found'"
     />
   </div>
 </template>
+
+
+<style scoped>
+.page-back {
+  width: min(86%, 1200px);
+  margin: 24px auto 0;
+}
+.page-back button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  font-size: 16px;
+}
+.page-back span { font-size: 20px; line-height: 1; }
+.page-back ~ main { padding-top: 20px; }
+@media (max-width: 760px) {
+  .page-back { width: 90%; margin-top: 16px; }
+}
+.booking-back { max-width: 1000px; }
+@media (max-width: 800px) {
+  .booking-back { width: 92%; max-width: 580px; }
+}
+</style>
