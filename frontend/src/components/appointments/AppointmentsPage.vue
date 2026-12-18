@@ -290,7 +290,7 @@ onMounted(loadAppointments)
 <template>
   <main class="appointments-main">
     <section class="appointments-content" :class="{ 'client-visits': !isAdmin }">
-      <h1>{{ pageTitle }}</h1>
+      <h1 class="page-title">{{ pageTitle }}</h1>
 
       <p v-if="isAdmin" class="appointments-subtitle">
         Здесь вы можете просматривать и обрабатывать записи клиентов.

@@ -6,7 +6,6 @@ withDefaults(
     master: Master
     isAdmin: boolean
     isUpdating: boolean
-    isEditing: boolean
     isSelecting?: boolean
   }>(),
   {
@@ -17,7 +16,6 @@ withDefaults(
 const emit = defineEmits<{
   details: [masterId: number]
   changeStatus: [masterId: number]
-  edit: [masterId: number]
 }>()
 </script>
 
@@ -55,19 +53,9 @@ const emit = defineEmits<{
 
       <button
         v-if="isAdmin"
-        class="master-edit-button"
+        class="site-button master-status-toggle"
         type="button"
-        :disabled="isUpdating || isEditing"
-        @click="emit('edit', master.id)"
-      >
-        Изменить профиль
-      </button>
-
-      <button
-        v-if="isAdmin"
-        class="master-status-toggle"
-        type="button"
-        :disabled="isUpdating || isEditing"
+        :disabled="isUpdating"
         @click="emit('changeStatus', master.id)"
       >
         {{

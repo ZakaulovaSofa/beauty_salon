@@ -16,7 +16,7 @@ const emit = defineEmits<{
 <template>
   <main class="services-main">
     <section class="services-content">
-      <h1>Услуги салона</h1>
+      <h1 class="page-title">Услуги салона</h1>
 
       <ServicesTable
         :is-admin="isAdmin"

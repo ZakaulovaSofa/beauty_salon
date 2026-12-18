@@ -10,7 +10,7 @@ import type { Master, ApiMaster, ApiUser } from '../../types'
 import { apiRequest, ApiError } from '../../api/http'
 
 import ClientPicker from './ClientPicker.vue'
-import { formatExperience, mapMaster } from './mapMaster'
+import { mapMaster } from './mapMaster'
 import MasterCard from './MasterCard.vue'
 const props = defineProps<{
   isAdmin: boolean
@@ -29,12 +29,6 @@ const actionError = ref('')
 
 const processingMasterId = ref<number | null>(null)
 
-const isEditModalOpen = ref(false)
-const editingMasterId = ref<number | null>(null)
-const editExperience = ref(0)
-const editDescription = ref('')
-const isSavingEdit = ref(false)
-const editError = ref('')
 let loadVersion = 0
 const roleChanged = ref(false)
 const clients = ref<ApiUser[]>([])
@@ -139,6 +133,7 @@ async function changeMasterStatus(masterId: number) {
 
     master.status = response.status
     sortMasters()
+    currentPage.value = Math.max(1, Math.min(currentPage.value, totalPages.value))
   } catch (error) {
     actionError.value =
       error instanceof ApiError
@@ -149,94 +144,6 @@ async function changeMasterStatus(masterId: number) {
   }
 }
 
-function openEditMaster(masterId: number) {
-  const master = masters.value.find(
-    (item) => item.id === masterId,
-  )
-
-  if (
-    !props.isAdmin ||
-    !master ||
-    processingMasterId.value !== null ||
-    isSavingEdit.value
-  ) {
-    return
-  }
-
-  editingMasterId.value = masterId
-  editExperience.value = master.experienceYears ?? 0
-  editDescription.value = master.description ?? ''
-  editError.value = ''
-
-  previousBodyOverflow = document.body.style.overflow
-  document.body.style.overflow = 'hidden'
-
-  isEditModalOpen.value = true
-}
-
-function closeEditMaster(force = false) {
-  if (isSavingEdit.value && !force) {
-    return
-  }
-
-  isEditModalOpen.value = false
-  editingMasterId.value = null
-  document.body.style.overflow = previousBodyOverflow
-  previousBodyOverflow = ''
-}
-
-async function saveMasterEdit() {
-  const masterId = editingMasterId.value
-
-  if (masterId === null || isSavingEdit.value) {
-    return
-  }
-
-  if (
-    !Number.isInteger(editExperience.value) ||
-    editExperience.value < 0
-  ) {
-    editError.value = 'Стаж должен быть целым неотрицательным числом.'
-    return
-  }
-
-  isSavingEdit.value = true
-  editError.value = ''
-
-  try {
-    const response = await apiRequest<ApiMaster>(
-      `/masters/${masterId}`,
-      {
-        method: 'PATCH',
-        body: JSON.stringify({
-          experience: editExperience.value,
-          description: editDescription.value.trim() || null,
-        }),
-      },
-    )
-
-    const master = masters.value.find(
-      (item) => item.id === masterId,
-    )
-
-    if (master) {
-      master.experienceYears = response.experience
-      master.experience = formatExperience(response.experience)
-      master.description = response.description
-      master.specialization =
-        response.description ?? 'Описание пока не добавлено.'
-    }
-
-    closeEditMaster(true)
-  } catch (error) {
-    editError.value =
-      error instanceof ApiError
-        ? error.message
-        : 'Не удалось сохранить изменения.'
-  } finally {
-    isSavingEdit.value = false
-  }
-}
 async function openCreateMaster() {
   if (!props.isAdmin || isCreateModalOpen.value) {
     return
@@ -344,7 +251,8 @@ async function saveNewMaster() {
     masters.value.push(mapMaster(response))
 
     sortMasters()
-    const createdMasterIndex = masters.value.findIndex(
+    if (statusFilter.value !== response.status) statusFilter.value = 'all'
+    const createdMasterIndex = filteredMasters.value.findIndex(
       (master) => master.id === response.id,
     )
     currentPage.value = Math.floor(createdMasterIndex / pageSize) + 1
@@ -359,15 +267,34 @@ async function saveNewMaster() {
   }
 }
 const pageSize = 6
+const statusOptions = [
+  { value: 'all', label: 'Все' },
+  { value: 'active', label: 'Активен' },
+  { value: 'inactive', label: 'Неактивен' },
+] as const
+
+type StatusFilter = (typeof statusOptions)[number]['value']
+const statusFilter = ref<StatusFilter>('all')
+const filteredMasters = computed(() =>
+  !props.isAdmin || statusFilter.value === 'all'
+    ? masters.value
+    : masters.value.filter((master) => master.status === statusFilter.value),
+)
+
+function filterByStatus(status: StatusFilter) {
+  statusFilter.value = status
+  currentPage.value = 1
+}
+
 const currentPage = ref(1)
 
 const totalPages = computed(() =>
-  Math.ceil(masters.value.length / pageSize),
+  Math.ceil(filteredMasters.value.length / pageSize),
 )
 
 const visibleMasters = computed(() => {
   const start = (currentPage.value - 1) * pageSize
-  return masters.value.slice(start, start + pageSize)
+  return filteredMasters.value.slice(start, start + pageSize)
 })
 
 const visiblePageNumbers = computed(() => {
@@ -427,7 +354,7 @@ onMounted(loadMasters)
 
 onBeforeUnmount(() => {
   ++loadVersion
-  if (isEditModalOpen.value || isCreateModalOpen.value) {
+  if (isCreateModalOpen.value) {
     document.body.style.overflow = previousBodyOverflow
   }
 })
@@ -436,25 +363,39 @@ onBeforeUnmount(() => {
 <template>
   <main class="masters-main">
     <section class="masters-content">
-      <h1>
-  {{
-    isAdmin
-      ? 'Управление мастерами'
-      : props.serviceId != null
-        ? 'Выберите мастера'
-        : 'Список мастеров'
-  }}
-</h1>
+      <div class="masters-heading">
+        <h1 class="page-title">
+          {{
+            isAdmin
+              ? 'Управление мастерами'
+              : props.serviceId != null
+                ? 'Выберите мастера'
+                : 'Список мастеров'
+          }}
+        </h1>
+        <button
+          v-if="isAdmin"
+          type="button"
+          class="site-button"
+          @click="openCreateMaster"
+        >
+          Добавить мастера
+        </button>
+      </div>
 
-      <div v-if="isAdmin" class="masters-admin-toolbar">
-  <button
-  type="button"
-  class="service-create"
-  @click="openCreateMaster"
->
-  Добавить мастера
-</button>
-</div>
+      <div v-if="isAdmin" class="master-filters" role="group" aria-label="Статус мастера">
+        <button
+          v-for="option in statusOptions"
+          :key="option.value"
+          type="button"
+          class="site-button"
+          :class="{ 'account-action': statusFilter === option.value }"
+          :aria-pressed="statusFilter === option.value"
+          @click="filterByStatus(option.value)"
+        >
+          {{ option.label }}
+        </button>
+      </div>
 
       <p v-if="isLoading" role="status">
         Загрузка мастеров...
@@ -472,12 +413,16 @@ onBeforeUnmount(() => {
         }}
       </p>
 
+      <p v-else-if="filteredMasters.length === 0" role="status">
+        Мастеров с таким статусом нет.
+      </p>
+
       <p v-if="actionError" class="auth-error" role="alert">
         {{ actionError }}
       </p>
 
       <div
-        v-if="!isLoading && !errorMessage && masters.length > 0"
+        v-if="!isLoading && !errorMessage && filteredMasters.length > 0"
         class="masters-list"
       >
         <MasterCard
@@ -486,11 +431,9 @@ onBeforeUnmount(() => {
   :master="master"
   :is-admin="isAdmin"
   :is-updating="processingMasterId === master.id"
-  :is-editing="editingMasterId === master.id"
   :is-selecting="props.serviceId != null"
   @details="showMasterDetails"
   @change-status="changeMasterStatus"
-          @edit="openEditMaster"
         />
       </div>
 
@@ -549,54 +492,6 @@ onBeforeUnmount(() => {
       </nav>
     </section>
 
-    <div
-      v-if="isAdmin && isEditModalOpen"
-      class="master-edit-overlay"
-      @click.self="closeEditMaster()"
-    >
-      <form
-        class="service-form master-edit-form"
-        @submit.prevent="saveMasterEdit"
-      >
-        <h2>Редактирование профиля</h2>
-
-        <label>
-          Стаж (полных лет)
-          <input
-            v-model.number="editExperience"
-            type="number"
-            min="0"
-            step="1"
-            required
-          />
-        </label>
-
-        <label>
-          Описание / специализация
-          <textarea
-            v-model="editDescription"
-          />
-        </label>
-
-        <p v-if="editError" class="auth-error" role="alert">
-          {{ editError }}
-        </p>
-
-        <div class="service-form-actions">
-          <button type="submit" :disabled="isSavingEdit">
-            {{ isSavingEdit ? 'Сохранение...' : 'Сохранить' }}
-          </button>
-
-          <button
-            type="button"
-            :disabled="isSavingEdit"
-            @click="closeEditMaster()"
-          >
-            Отмена
-          </button>
-        </div>
-      </form>
-    </div>
     <div
   v-if="isAdmin && isCreateModalOpen"
   class="master-edit-overlay"

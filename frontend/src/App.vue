@@ -335,6 +335,7 @@ onMounted(async () => {
       :is-master="userRole === 'master'"
       :is-admin="userRole === 'admin'"
       @book="openBooking"
+      @profile-updated="selectedMaster && Object.assign(selectedMaster, $event)"
       @photo-updated="updateMasterPhoto"
     />
 

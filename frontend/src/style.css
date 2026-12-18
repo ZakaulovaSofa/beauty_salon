@@ -417,7 +417,7 @@ a {
   margin: 0 auto;
 }
 
-.services-content h1 {
+.page-title {
   margin: 0 0 32px;
   font-size: clamp(28px, 3vw, 38px);
   font-weight: 600;
@@ -601,12 +601,10 @@ a {
   margin: 0 auto;
 }
 
-.appointments-content h1 {
-  margin: 0 0 12px;
-  font-size: clamp(28px, 3vw, 38px);
-  font-weight: 600;
-  letter-spacing: -1px;
+.appointments-content .page-title {
+  margin-bottom: 12px;
 }
+
 .header,
 .footer {
   flex-shrink: 0;
@@ -618,7 +616,7 @@ a {
   font-size: 14px;
 }
 
-.client-visits h1 {
+.client-visits .page-title {
   margin-bottom: 28px;
 }
 
@@ -833,10 +831,24 @@ a {
   margin: 0 auto;
 }
 
-.masters-content h1 {
-  margin: 0 0 28px;
-  font-size: 24px;
-  font-weight: 500;
+.masters-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.masters-heading .page-title {
+  margin: 0;
+}
+
+.master-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 24px;
 }
 
 .masters-list {
@@ -1624,21 +1636,16 @@ body:has(.booking-confirmation[open]) { overflow: hidden; }
   color: #a34d49;
 }
 
-.master-status-toggle {
-  min-height: 46px;
-  padding: 9px 12px;
-  border: 1px solid #d9534f;
-  border-radius: 6px;
-  background: transparent;
+.site-button.master-status-toggle {
+  border-color: #d9534f;
+  background: #fff;
   color: #d9534f;
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
 }
 
-.master-status-toggle:hover {
+.master-status-toggle:hover:not(:disabled) {
+  border-color: #fff;
   background: #d9534f;
-  color: #ffffff;
+  color: #fff;
 }
 
 .master-status-toggle:disabled {
@@ -1646,25 +1653,32 @@ body:has(.booking-confirmation[open]) { overflow: hidden; }
   cursor: not-allowed;
 }
 
-.master-edit-button {
-  min-height: 46px;
-  padding: 9px 12px;
-  border: 1px solid #d9534f;
-  border-radius: 6px;
-  background: #d9534f;
-  color: #ffffff;
-  font: inherit;
-  font-size: 13px;
+.master-profile-info {
+  justify-self: stretch;
+}
+
+.master-profile-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+
+.master-bio-edit {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  color: #295745;
+  background: #edf5ef;
   cursor: pointer;
 }
 
-.master-edit-button:hover {
-  background: #bd403c;
-}
-
-.master-edit-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+.master-bio-edit:hover {
+  background: #dcece1;
 }
 
 .master-edit-overlay {
@@ -1680,6 +1694,25 @@ body:has(.booking-confirmation[open]) { overflow: hidden; }
   overscroll-behavior: contain;
 }
 
+.master-edit-form .service-form-actions button {
+  border-color: #28643a;
+  background: #fff;
+  color: #28643a;
+}
+
+.master-edit-form .service-form-actions button[type="submit"] {
+  background: #28643a;
+  color: #fff;
+}
+
+.master-edit-form .service-form-actions button[type="submit"]:hover:not(:disabled) {
+  background: #194b2a;
+}
+
+.master-edit-form .service-form-actions button[type="button"]:hover:not(:disabled) {
+  background: #edf5ef;
+}
+
 .master-edit-form {
   width: 100%;
   max-width: 560px;
@@ -1689,36 +1722,6 @@ body:has(.booking-confirmation[open]) { overflow: hidden; }
   box-sizing: border-box;
 }
 
-.masters-admin-toolbar {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  width: 100%;
-  box-sizing: border-box;
-  margin: 24px 0 32px;
-}
-
-.masters-admin-toolbar {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  box-sizing: border-box;
-  margin: 24px 0 32px;
-}
-
-.masters-admin-toolbar .service-create {
-  min-width: 190px;
-  padding: 12px 20px;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 500;
-}
-
-@media (max-width: 760px) {
-  .masters-admin-toolbar {
-    width: 100%;
-  }
-}
 .master-service-admin {
   padding: 8px 14px;
   border: 1px solid #d9534f;
@@ -1740,12 +1743,18 @@ body:has(.booking-confirmation[open]) { overflow: hidden; }
   cursor: not-allowed;
 }
 
-.master-service-assignment-status {
-  display: inline-block;
-  width: fit-content;
-  padding: 5px 9px;
-  border-radius: 20px;
+.master-service-statuses {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #78867c;
   font-size: 12px;
+  font-weight: 600;
+}
+
+.master-service-statuses span[title] {
+  padding: 5px 7px;
+  border-radius: 20px;
 }
 
 .assignment-active {
@@ -1769,14 +1778,14 @@ body:has(.booking-confirmation[open]) { overflow: hidden; }
   margin: 32px 0;
   padding: 24px;
   background: #fff;
-  border: 1px solid #eadfda;
+  border: 1px solid #e0e9df;
   border-radius: 14px;
-  box-shadow: 0 4px 14px rgba(70, 40, 30, 0.06);
+  box-shadow: 0 4px 14px rgba(35, 75, 35, 0.06);
 }
 
 .master-working-hours h2 {
   margin: 0 0 22px;
-  color: #3d302d;
+  color: #193e24;
   font-size: 22px;
 }
 
@@ -1788,14 +1797,14 @@ body:has(.booking-confirmation[open]) { overflow: hidden; }
 
 .working-hours-day {
   padding: 16px;
-  background: #faf7f5;
-  border: 1px solid #eee3de;
+  background: var(--pale-green);
+  border: 1px solid #cce3cf;
   border-radius: 10px;
 }
 
 .working-hours-day h3 {
   margin: 0 0 14px;
-  color: #493936;
+  color: #204e2e;
   font-size: 16px;
 }
 
@@ -1810,44 +1819,48 @@ body:has(.booking-confirmation[open]) { overflow: hidden; }
   min-width: 0;
   width: 112px;
   padding: 9px 8px;
-  border: 1px solid #d8c8c1;
+  border: 1px solid #a9cdb0;
   border-radius: 7px;
   background: #fff;
-  color: #3d302d;
+  color: #193e24;
   font: inherit;
+}
+
+.working-hours-interval input:focus {
+  outline-color: #28643a;
 }
 
 .working-hours-interval button {
   padding: 8px 10px;
-  border: 1px solid #dfc5bd;
+  border: 1px solid #a9cdb0;
   border-radius: 7px;
   background: #fff;
-  color: #a34e45;
+  color: #355d41;
   cursor: pointer;
 }
 
 .working-hours-interval button:hover {
-  background: #f8eae6;
+  background: var(--mint);
 }
 
 .working-hours-day-off {
   margin: 0 0 12px;
-  color: #8c7c76;
+  color: #536154;
   font-size: 14px;
 }
 
 .working-hours-add {
   margin-top: 4px;
   padding: 8px 12px;
-  border: 1px dashed #c99d91;
+  border: 1px dashed #54865e;
   border-radius: 7px;
   background: transparent;
-  color: #98564c;
+  color: #204e2e;
   cursor: pointer;
 }
 
 .working-hours-add:hover {
-  background: #f8eeeb;
+  background: var(--mint);
 }
 
 .working-hours-save {
@@ -1855,7 +1868,7 @@ body:has(.booking-confirmation[open]) { overflow: hidden; }
   padding: 12px 22px;
   border: none;
   border-radius: 8px;
-  background: #a85d52;
+  background: #28643a;
   color: #fff;
   font-size: 15px;
   cursor: pointer;
@@ -1863,7 +1876,7 @@ body:has(.booking-confirmation[open]) { overflow: hidden; }
 }
 
 .working-hours-save:hover:not(:disabled) {
-  background: #91483f;
+  background: #194b2a;
 }
 
 .working-hours-save:disabled {
@@ -1887,55 +1900,31 @@ body:has(.booking-confirmation[open]) { overflow: hidden; }
 
 /* Управление фотографией мастера */
 .master-photo-admin {
-  width: 90%;
-  margin: 24px auto 0;
-  padding: 20px;
-  background: #E5F6E5;
-}
-
-.master-photo-admin h2 {
-  margin: 0 0 12px;
-  font-size: 19px;
-  font-weight: 500;
-}
-
-.master-photo-hint {
-  margin: 0 0 15px;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.master-photo-admin input[type="file"] {
-  max-width: 100%;
-  font-family: inherit;
-  font-size: 13px;
-}
-
-.master-photo-filename,
-.master-photo-message {
-  font-size: 13px;
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid #e0e9df;
 }
 
 .master-photo-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: 16px;
 }
 
-.master-photo-actions button {
-  padding: 10px 15px;
-  border: 1px solid #d9534f;
-  border-radius: 6px;
-  background: #d9534f;
-  color: #fff;
-  font-family: inherit;
-  font-size: 13px;
-  cursor: pointer;
+.master-photo-actions .site-button {
+  min-height: 42px;
+  font-size: 15px;
 }
 
-.master-photo-actions button:hover:not(:disabled) {
-  background: #bd403c;
+.master-photo-actions .remove-photo {
+  background: white;
+  border-color: #e6bcb9;
+  color: #993e38;
+}
+
+.master-photo-actions .remove-photo:hover {
+  background: #993e38;
+  color: white;
 }
 
 .master-photo-actions button:disabled {
@@ -1943,15 +1932,18 @@ body:has(.booking-confirmation[open]) { overflow: hidden; }
   cursor: not-allowed;
 }
 
-.master-photo-message {
-  color: #397A39;
+.master-photo-admin p {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: normal;
 }
 
+.master-photo-admin .master-photo-message { color: #28643a; }
+.master-photo-admin [role="alert"] { color: #993e38; }
+
 @media (max-width: 560px) {
-  .master-photo-admin {
-    width: 100%;
-    padding: 16px;
-  }
+  .master-photo-actions button { flex: 1 1 150px; }
 }
 
 /* Выпадающие списки */

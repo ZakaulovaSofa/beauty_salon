@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { formatExperience } from './mapMaster'
+import { onBeforeUnmount, computed, ref, watch } from 'vue'
 import ServiceRow from '../services/ServiceRow.vue'
 
 import type {
   Master,
   Service,
+  ApiMaster,
   ApiMasterService,
   ApiService,
 } from '../../types'
@@ -19,8 +21,91 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   book: [service: Service, master: Master]
+  profileUpdated: [changes: Pick<Master, 'experienceYears' | 'experience' | 'description' | 'specialization'>]
   photoUpdated: [photoUrl: string | null]
 }>()
+
+const isEditModalOpen = ref(false)
+const editExperience = ref(0)
+const editDescription = ref('')
+const isSavingEdit = ref(false)
+const editError = ref('')
+
+let previousBodyOverflow = ''
+
+function openEditMaster() {
+  if (!props.isAdmin || isEditModalOpen.value) return
+  const master = props.master
+  editExperience.value = master.experienceYears ?? 0
+  editDescription.value = master.description ?? ''
+  editError.value = ''
+
+  previousBodyOverflow = document.body.style.overflow
+  document.body.style.overflow = 'hidden'
+
+  isEditModalOpen.value = true
+}
+
+function closeEditMaster(force = false) {
+  if (isSavingEdit.value && !force) {
+    return
+  }
+
+  isEditModalOpen.value = false
+  document.body.style.overflow = previousBodyOverflow
+  previousBodyOverflow = ''
+}
+
+async function saveMasterEdit() {
+  const masterId = props.master.id
+  if (!props.isAdmin || isSavingEdit.value) {
+    return
+  }
+
+  if (
+    !Number.isInteger(editExperience.value) ||
+    editExperience.value < 0
+  ) {
+    editError.value = 'Стаж должен быть целым неотрицательным числом.'
+    return
+  }
+
+  isSavingEdit.value = true
+  editError.value = ''
+
+  try {
+    const response = await apiRequest<ApiMaster>(
+      `/masters/${masterId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({
+          experience: editExperience.value,
+          description: editDescription.value.trim() || null,
+        }),
+      },
+    )
+
+    emit('profileUpdated', {
+      experienceYears: response.experience,
+      experience: formatExperience(response.experience),
+      description: response.description,
+      specialization: response.description ?? 'Описание пока не добавлено.',
+    })
+
+    closeEditMaster(true)
+  } catch (error) {
+    editError.value =
+      error instanceof ApiError
+        ? error.message
+        : 'Не удалось сохранить изменения.'
+  } finally {
+    isSavingEdit.value = false
+  }
+}
+
+onBeforeUnmount(() => {
+  if (isEditModalOpen.value) closeEditMaster(true)
+})
 
 const services = ref<Service[]>([])
 const isLoading = ref(true)
@@ -56,10 +141,19 @@ const photoInput = ref<HTMLInputElement | null>(null)
 const isUploadingPhoto = ref(false)
 const isRemovingPhoto = ref(false)
 
+const photoBusy = computed(() => isUploadingPhoto.value || isRemovingPhoto.value)
+const previewUrl = ref('')
+
+watch(selectedPhoto, (file, _, onCleanup) => {
+  const url = file ? URL.createObjectURL(file) : ''
+  previewUrl.value = url
+  if (url) onCleanup(() => URL.revokeObjectURL(url))
+})
+
 const photoError = ref('')
 const photoMessage = ref('')
 const currentPage = ref(1)
-const pageSize = 5
+const pageSize = 8
 
 function mapService(
   service: ApiService,
@@ -285,10 +379,18 @@ const totalPages = computed(() =>
   Math.ceil(services.value.length / pageSize),
 )
 
+const sortedServices = computed(() =>
+  [...services.value].sort((a, b) =>
+    Number(b.masterServiceStatus === 'active') - Number(a.masterServiceStatus === 'active') ||
+    Number(b.status === 'active') - Number(a.status === 'active') ||
+    a.id - b.id,
+  ),
+)
+
 const visibleServices = computed(() => {
   const start = (currentPage.value - 1) * pageSize
 
-  return services.value.slice(start, start + pageSize)
+  return sortedServices.value.slice(start, start + pageSize)
 })
 
 function goToPage(page: number) {
@@ -301,15 +403,19 @@ function bookService(service: Service) {
   emit('book', service, props.master)
 }
 
+function discardPhoto() {
+  selectedPhoto.value = null
+  photoError.value = ''
+  photoMessage.value = ''
+}
+
 function handlePhotoSelection(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0] ?? null
 
-  selectedPhoto.value = null
-  photoError.value = ''
-  photoMessage.value = ''
-
   if (!file) return
+  input.value = ''
+  discardPhoto()
 
   const allowedTypes = [
     'image/jpeg',
@@ -319,13 +425,11 @@ function handlePhotoSelection(event: Event) {
 
   if (!allowedTypes.includes(file.type)) {
     photoError.value = 'Выберите изображение JPEG, PNG или WebP.'
-    input.value = ''
     return
   }
 
   if (file.size > 5 * 1024 * 1024) {
     photoError.value = 'Размер изображения не должен превышать 5 МиБ.'
-    input.value = ''
     return
   }
 
@@ -365,10 +469,6 @@ async function uploadMasterPhoto() {
 
     selectedPhoto.value = null
 
-    if (photoInput.value) {
-      photoInput.value.value = ''
-    }
-
     photoMessage.value = 'Фотография успешно обновлена.'
   } catch (error) {
     photoError.value =
@@ -383,6 +483,7 @@ async function uploadMasterPhoto() {
 async function removeMasterPhoto() {
   if (
     !photoUrl.value ||
+    selectedPhoto.value ||
     isUploadingPhoto.value ||
     isRemovingPhoto.value
   ) {
@@ -408,10 +509,6 @@ async function removeMasterPhoto() {
     photoUrl.value = null
     selectedPhoto.value = null
     emit('photoUpdated', null)
-
-    if (photoInput.value) {
-      photoInput.value.value = ''
-    }
 
     photoMessage.value = 'Фотография удалена.'
   } catch (error) {
@@ -440,67 +537,73 @@ watch(
 
       <header class="catalog-card master-profile">
         <img
-          :src="photoUrl || '/masters/placeholder.webp'"
-          :alt="photoUrl ? `Фотография мастера ${props.master.name}` : ''"
+          :src="previewUrl || photoUrl || '/masters/placeholder.webp'"
+          :alt="previewUrl || photoUrl ? `Фотография мастера ${props.master.name}` : ''"
           class="master-profile-photo"
         />
-        <div>
-          <h1>Мастер – {{ props.master.name }}</h1>
+        <div class="master-profile-info">
+          <div class="master-profile-heading">
+            <h1>Мастер – {{ props.master.name }}</h1>
+            <button
+              v-if="props.isAdmin"
+              class="master-bio-edit"
+              type="button"
+              aria-label="Изменить описание и стаж"
+              title="Изменить описание и стаж"
+              @click="openEditMaster"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4" />
+              </svg>
+            </button>
+          </div>
           <p>{{ props.master.specialization || 'Описание пока не добавлено.' }}</p>
           <p class="master-experience">Стаж: {{ props.master.experience }}</p>
+
+          <div v-if="props.isAdmin" class="master-photo-admin">
+            <input
+              ref="photoInput"
+              hidden
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              :disabled="photoBusy"
+              @change="handlePhotoSelection"
+            />
+            <div class="master-photo-actions">
+              <button
+                type="button" class="site-button" :disabled="photoBusy"
+                @click="photoInput?.click()"
+              >
+                {{ selectedPhoto ? 'Выбрать другое фото' : 'Загрузить фото' }}
+              </button>
+              <template v-if="selectedPhoto">
+                <button
+                  type="button" class="site-button account-action" :disabled="photoBusy"
+                  @click="uploadMasterPhoto"
+                >
+                  {{ isUploadingPhoto ? 'Сохранение…' : 'Сохранить фото' }}
+                </button>
+                <button type="button" class="site-button" :disabled="photoBusy" @click="discardPhoto">
+                  Отмена
+                </button>
+              </template>
+              <button
+                v-else-if="photoUrl"
+                type="button" class="site-button remove-photo" :disabled="photoBusy"
+                @click="removeMasterPhoto"
+              >
+                {{ isRemovingPhoto ? 'Удаление…' : 'Удалить фото' }}
+              </button>
+            </div>
+            <p v-if="selectedPhoto" role="status">Предпросмотр: {{ selectedPhoto.name }}</p>
+            <p v-else-if="photoMessage" class="master-photo-message" role="status">{{ photoMessage }}</p>
+            <p v-else>JPEG, PNG или WebP до 5 МиБ</p>
+            <p v-if="photoError" role="alert">{{ photoError }}</p>
+          </div>
         </div>
       </header>
 
-<section v-if="props.isAdmin" class="master-photo-admin">
-  <h2>Управление фотографией</h2>
-
-  <p class="master-photo-hint">
-    Форматы JPEG, PNG, WebP. Максимальный размер — 5 МиБ.
-  </p>
-
-  <input
-    ref="photoInput"
-    type="file"
-    accept="image/jpeg,image/png,image/webp"
-    :disabled="isUploadingPhoto || isRemovingPhoto"
-    @change="handlePhotoSelection"
-  />
-
-  <p v-if="selectedPhoto" class="master-photo-filename">
-    Выбран файл: {{ selectedPhoto.name }}
-  </p>
-
-  <div class="master-photo-actions">
-    <button
-      type="button"
-      :disabled="
-        !selectedPhoto ||
-        isUploadingPhoto ||
-        isRemovingPhoto
-      "
-      @click="uploadMasterPhoto"
-    >
-      {{ isUploadingPhoto ? 'Загрузка...' : 'Загрузить фотографию' }}
-    </button>
-
-    <button
-      v-if="photoUrl"
-      type="button"
-      :disabled="isUploadingPhoto || isRemovingPhoto"
-      @click="removeMasterPhoto"
-    >
-      {{ isRemovingPhoto ? 'Удаление...' : 'Удалить фотографию' }}
-    </button>
-  </div>
-
-  <p v-if="photoError" class="auth-error" role="alert">
-    {{ photoError }}
-  </p>
-
-  <p v-if="photoMessage" class="master-photo-message" role="status">
-    {{ photoMessage }}
-  </p>
-</section>
       <section v-if="props.isAdmin" class="master-working-hours">
         <h2>Рабочее расписание мастера</h2>
 
@@ -613,24 +716,20 @@ watch(
             @book="bookService"
           >
             <template #admin>
-              <span
-                class="master-service-assignment-status"
-                :class="{
-                  'assignment-active': service.masterServiceStatus === 'active',
-                  'assignment-inactive': service.masterServiceStatus === 'inactive',
-                  'assignment-none': !service.masterServiceStatus,
-                }"
-              >
-                {{
-                  service.status === 'inactive'
-                    ? 'Услуга неактивна в каталоге'
-                    : service.masterServiceStatus === 'active'
-                      ? 'Назначена мастеру'
-                      : service.masterServiceStatus === 'inactive'
-                        ? 'Отключена у мастера'
-                        : 'Не назначена'
-                }}
-              </span>
+              <div class="master-service-statuses">
+                <span
+                  title="Назначение мастеру"
+                  :class="service.masterServiceStatus === 'active' ? 'assignment-active' : 'assignment-none'"
+                >
+                  {{ service.masterServiceStatus === 'active' ? 'Назначена' : 'Не назначена' }}
+                </span>
+                <span
+                  title="Статус в каталоге"
+                  :class="service.status === 'active' ? 'assignment-active' : 'assignment-inactive'"
+                >
+                  {{ service.status === 'active' ? 'Активна' : 'Неактивна' }}
+                </span>
+              </div>
 
               <button
                 type="button"
@@ -691,5 +790,53 @@ watch(
       </section>
 
     </section>
+    <div
+      v-if="props.isAdmin && isEditModalOpen"
+      class="master-edit-overlay"
+      @click.self="closeEditMaster()"
+    >
+      <form
+        class="service-form master-edit-form"
+        @submit.prevent="saveMasterEdit"
+      >
+        <h2>Редактирование профиля</h2>
+
+        <label>
+          Стаж (полных лет)
+          <input
+            v-model.number="editExperience"
+            type="number"
+            min="0"
+            step="1"
+            required
+          />
+        </label>
+
+        <label>
+          Описание / специализация
+          <textarea
+            v-model="editDescription"
+          />
+        </label>
+
+        <p v-if="editError" class="auth-error" role="alert">
+          {{ editError }}
+        </p>
+
+        <div class="service-form-actions">
+          <button type="submit" :disabled="isSavingEdit">
+            {{ isSavingEdit ? 'Сохранение...' : 'Сохранить' }}
+          </button>
+
+          <button
+            type="button"
+            :disabled="isSavingEdit"
+            @click="closeEditMaster()"
+          >
+            Отмена
+          </button>
+        </div>
+      </form>
+    </div>
   </main>
 </template>
