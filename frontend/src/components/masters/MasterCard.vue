@@ -32,8 +32,8 @@ const emit = defineEmits<{
         <h2>{{ master.name }}</h2>
         <span
           v-if="isAdmin"
-          class="master-status"
-          :class="`master-status-${master.status}`"
+          class="catalog-status"
+          :class="`catalog-status-${master.status}`"
         >
           {{ master.status === 'inactive' ? 'Неактивен' : 'Активен' }}
         </span>
@@ -42,7 +42,7 @@ const emit = defineEmits<{
       <p class="master-experience">Стаж: {{ master.experience }}</p>
     </div>
 
-    <div class="master-actions">
+    <div class="catalog-actions master-actions">
       <button
         class="site-button"
         type="button"
@@ -53,7 +53,7 @@ const emit = defineEmits<{
 
       <button
         v-if="isAdmin"
-        class="site-button master-status-toggle"
+        class="site-button catalog-status-toggle"
         type="button"
         :disabled="isUpdating"
         @click="emit('changeStatus', master.id)"

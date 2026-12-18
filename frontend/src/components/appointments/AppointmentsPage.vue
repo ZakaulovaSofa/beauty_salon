@@ -289,15 +289,11 @@ onMounted(loadAppointments)
 
 <template>
   <main class="appointments-main">
-    <section class="appointments-content" :class="{ 'client-visits': !isAdmin }">
+    <section class="appointments-content">
       <h1 class="page-title">{{ pageTitle }}</h1>
 
-      <p v-if="isAdmin" class="appointments-subtitle">
-        Здесь вы можете просматривать и обрабатывать записи клиентов.
-      </p>
-
       <form
-        v-if="!isAdmin && hasVisits"
+        v-if="hasVisits"
         class="visit-filters"
         aria-label="Фильтры записей"
         @submit.prevent="applyFilters()"
@@ -366,34 +362,31 @@ onMounted(loadAppointments)
         Загрузка записей...
       </p>
 
-      <div v-else-if="errorMessage" :class="isAdmin ? 'appointments-empty' : 'visit-notice'">
+      <div v-else-if="errorMessage" class="visit-notice">
         <h2>Не удалось загрузить записи</h2>
         <p>{{ errorMessage }}</p>
 
-        <button type="button" :class="{ 'site-button': !isAdmin }" @click="loadAppointments">
+        <button type="button" class="site-button" @click="loadAppointments">
           Повторить
         </button>
       </div>
 
       <div
         v-else-if="sortedAppointments.length > 0"
-        :class="isAdmin ? 'appointments-list' : 'visit-grid'"
+        class="visit-grid"
       >
         <article
           v-for="appointment in sortedAppointments"
           :key="appointment.id"
-          :class="isAdmin ? 'appointment-card' : 'catalog-card visit-card'"
+          class="catalog-card visit-card"
         >
           <div class="appointment-info">
             <strong>{{ appointment.serviceName }}</strong>
 
-            <span v-if="isMaster">Клиент: {{ appointment.clientName }}</span>
-            <span v-else>Мастер: {{ appointment.masterName }}</span>
+            <span v-if="isMaster || isAdmin">Клиент: {{ appointment.clientName }}</span>
+            <span v-if="!isMaster">Мастер: {{ appointment.masterName }}</span>
 
-            <span v-if="isAdmin">
-              {{ appointment.date }} в {{ appointment.time }}
-            </span>
-            <time v-else :datetime="appointment.startTime">
+            <time :datetime="appointment.startTime">
               {{ appointment.date }} · {{ appointment.time }}
             </time>
           </div>
@@ -447,13 +440,13 @@ onMounted(loadAppointments)
         </article>
       </div>
 
-      <div v-else-if="!isAdmin && hasVisits" class="visit-notice" role="status">
+      <div v-else-if="hasVisits" class="visit-notice" role="status">
         <h2>Подходящих записей нет</h2>
         <p>Измените статус или период либо сбросьте фильтры.</p>
       </div>
 
-      <div v-else :class="isAdmin ? 'appointments-empty' : 'visit-notice'">
-        <svg v-if="!isAdmin" aria-hidden="true" width="44" height="44" viewBox="0 0 24 24"
+      <div v-else class="visit-notice">
+        <svg aria-hidden="true" width="44" height="44" viewBox="0 0 24 24"
           fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
           <rect x="3" y="5" width="18" height="16" rx="3" />
           <path d="M7 3v4m10-4v4M3 10h18m-9 3v5m-2.5-2.5h5" />

@@ -29,13 +29,16 @@ const emit = defineEmits<{
     </div>
 
     <slot v-if="isAdmin" name="admin">
-      <span class="service-status">
+      <span
+        class="catalog-status"
+        :class="service.status === 'inactive' ? 'catalog-status-inactive' : 'catalog-status-active'"
+      >
         {{ service.status === 'inactive' ? 'Неактивна' : 'Активна' }}
       </span>
 
-      <div class="service-admin-actions">
+      <div class="catalog-actions service-admin-actions">
         <button
-          class="service-edit"
+          class="site-button"
           type="button"
           @click="emit('edit', service)"
         >
@@ -43,7 +46,7 @@ const emit = defineEmits<{
         </button>
 
         <button
-          class="service-toggle-status"
+          class="site-button catalog-status-toggle"
           type="button"
           @click="emit('changeStatus', service)"
         >

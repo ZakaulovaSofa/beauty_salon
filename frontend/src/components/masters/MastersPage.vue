@@ -363,7 +363,7 @@ onBeforeUnmount(() => {
 <template>
   <main class="masters-main">
     <section class="masters-content">
-      <div class="masters-heading">
+      <div class="catalog-heading">
         <h1 class="page-title">
           {{
             isAdmin
@@ -383,7 +383,7 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <div v-if="isAdmin" class="master-filters" role="group" aria-label="Статус мастера">
+      <div v-if="isAdmin" class="catalog-filters" role="group" aria-label="Статус мастера">
         <button
           v-for="option in statusOptions"
           :key="option.value"

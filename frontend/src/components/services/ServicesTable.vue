@@ -157,6 +157,7 @@ async function saveService() {
     })
 
     updateServiceInList(mapApiService(response))
+    if (!isEditing && statusFilter.value !== response.status) statusFilter.value = 'all'
     resetForm()
   } catch (error) {
     actionError.value =
@@ -206,7 +207,26 @@ const myServices = ref<Service[]>([])
 const loadingMine = ref(false)
 const assignmentError = ref(false)
 const providedIds = computed(() => new Set(myServices.value.map(service => service.id)))
-const visibleServices = computed(() => mineOnly.value ? myServices.value : services.value)
+const statusOptions = [
+  { value: 'all', label: 'Все' },
+  { value: 'active', label: 'Активна' },
+  { value: 'inactive', label: 'Неактивна' },
+] as const
+
+type StatusFilter = (typeof statusOptions)[number]['value']
+const statusFilter = ref<StatusFilter>('all')
+
+const visibleServices = computed(() => {
+  if (!props.isAdmin) return mineOnly.value ? myServices.value : services.value
+
+  if (statusFilter.value !== 'all') {
+    return services.value.filter(service => service.status === statusFilter.value)
+  }
+
+  return [...services.value].sort(
+    (a, b) => Number(a.status === 'inactive') - Number(b.status === 'inactive'),
+  )
+})
 const retryMine = ref(0)
 
 watch(
@@ -236,6 +256,27 @@ onMounted(loadServices)
 </script>
 
 <template>
+  <div :class="{ 'catalog-heading': isAdmin }">
+    <h1 class="page-title">Услуги салона</h1>
+    <button v-if="isAdmin" type="button" class="site-button" @click="startCreate">
+      Добавить услугу
+    </button>
+  </div>
+
+  <div v-if="isAdmin" class="catalog-filters" role="group" aria-label="Статус услуги">
+    <button
+      v-for="option in statusOptions"
+      :key="option.value"
+      type="button"
+      class="site-button"
+      :class="{ 'account-action': statusFilter === option.value }"
+      :aria-pressed="statusFilter === option.value"
+      @click="statusFilter = option.value"
+    >
+      {{ option.label }}
+    </button>
+  </div>
+
   <button
     v-if="isMaster && masterId !== null"
     type="button"
@@ -247,16 +288,6 @@ onMounted(loadServices)
     <span aria-hidden="true"></span>
     Мои услуги
   </button>
-
-  <div v-if="isAdmin" class="services-admin-toolbar">
-    <button
-      type="button"
-      class="service-create"
-      @click="startCreate"
-    >
-      Добавить услугу
-    </button>
-  </div>
 
   <div
     v-if="isAdmin && isFormVisible"
@@ -355,6 +386,10 @@ onMounted(loadServices)
       @book="emit('book', $event)"
     />
   </div>
+  <p v-else-if="isAdmin && statusFilter !== 'all'" class="services-empty" role="status">
+    Услуг с таким статусом нет.
+  </p>
+
   <p v-else-if="!mineOnly || !assignmentError" class="services-empty" role="status">
     {{ mineOnly ? 'Вам пока не назначены активные услуги.' : 'Пока нет доступных услуг.' }}
   </p>

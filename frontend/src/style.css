@@ -602,22 +602,12 @@ a {
 }
 
 .appointments-content .page-title {
-  margin-bottom: 12px;
+  margin-bottom: 28px;
 }
 
 .header,
 .footer {
   flex-shrink: 0;
-}
-
-.appointments-subtitle {
-  margin: 0 0 32px;
-  color: var(--muted);
-  font-size: 14px;
-}
-
-.client-visits .page-title {
-  margin-bottom: 28px;
 }
 
 .visit-notice {
@@ -690,14 +680,18 @@ a {
 .visit-card .status-completed { background: #f0f2f1; color: #49564c; }
 .visit-card .status-cancelled { background: #fff0ef; color: #993e38; }
 
+.visit-card .appointment-complete,
 .visit-card .appointment-cancel {
   margin: 0;
   min-height: 42px;
   border-radius: 9px;
-  border-color: #e6bcb9;
-  color: #993e38;
   font-size: 14px;
   font-weight: 600;
+}
+
+.visit-card .appointment-cancel {
+  border-color: #e6bcb9;
+  color: #993e38;
 }
 
 .visit-card .appointment-cancel:hover:not(:disabled) {
@@ -706,49 +700,8 @@ a {
 }
 
 @media (max-width: 480px) {
-  .visit-card .appointment-cancel { width: 100%; }
-}
-
-.appointments-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 55px 25px;
-  background: var(--pale-green);
-  text-align: center;
-}
-
-.appointments-empty h2 {
-  margin: 0 0 12px;
-  font-size: 21px;
-  font-weight: 500;
-}
-
-.appointments-empty p {
-  margin: 0 0 25px;
-  font-size: 14px;
-}
-
-.appointments-empty button {
-  min-height: 43px;
-  padding: 10px 28px;
-  border: none;
-  border-radius: 0;
-  background: var(--green);
-  color: var(--text);
-  font-family: inherit;
-  font-size: 15px;
-  cursor: pointer;
-}
-
-.appointments-empty button:hover {
-  background: #A7DFA7;
-}
-
-.appointments-list {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+  .visit-card .appointment-cancel,
+  .visit-card .appointment-complete { width: 100%; }
 }
 
 .appointment-card {
@@ -783,7 +736,7 @@ a {
 .appointment-status {
   font-size: 15px;
   font-weight: 700;
-}ы
+}
 
 .status-upcoming {
   color: #397A39;
@@ -831,7 +784,7 @@ a {
   margin: 0 auto;
 }
 
-.masters-heading {
+.catalog-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -840,11 +793,11 @@ a {
   margin-bottom: 28px;
 }
 
-.masters-heading .page-title {
+.catalog-heading .page-title {
   margin: 0;
 }
 
-.master-filters {
+.catalog-filters {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
@@ -918,14 +871,15 @@ a {
   font-weight: 600;
 }
 
-.master-actions {
-  align-self: end;
+.master-actions { align-self: end; }
+
+.catalog-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
 }
 
-.master-actions .site-button { min-width: 165px; }
+.catalog-actions .site-button { min-width: min(165px, 100%); }
 
 @media (max-width: 560px) {
   .master-card {
@@ -1429,25 +1383,15 @@ body:has(.booking-confirmation[open]) { overflow: hidden; }
 }
 
 /* Статус услуги */
-.service-status {
-  padding: 5px 10px;
-  border-radius: 20px;
-  background: #f5eeee;
-  color: #75615e;
-  font-size: 12px;
-}
-
-/* Административные кнопки */
 .service-admin-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
   width: 100%;
   margin-top: 8px;
 }
 
-.service-admin-actions button,
-.service-create,
+.service-admin-actions .site-button {
+  flex: 1 1 165px;
+}
+
 .service-form-actions button {
   padding: 10px 14px;
   border: 1px solid #d9534f;
@@ -1458,40 +1402,9 @@ body:has(.booking-confirmation[open]) { overflow: hidden; }
   transition: background 0.2s ease, color 0.2s ease;
 }
 
-.service-edit,
-.service-create,
-.service-form-actions button[type="submit"] {
-  background: #d9534f;
-  color: #ffffff;
-}
-
-.service-edit:hover,
-.service-create:hover,
-.service-form-actions button[type="submit"]:hover {
-  background: #bd403c;
-}
-
-.service-toggle-status,
-.service-form-actions button[type="button"] {
-  background: transparent;
-  color: #d9534f;
-}
-
-.service-toggle-status:hover,
-.service-form-actions button[type="button"]:hover {
-  background: #f8eeee;
-}
-
 .service-booking {
   width: 100%;
   margin-top: 8px;
-}
-
-/* Панель администратора */
-.services-admin-toolbar {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 20px;
 }
 
 /* Форма создания и редактирования */
@@ -1609,7 +1522,7 @@ body:has(.booking-confirmation[open]) { overflow: hidden; }
   cursor: pointer;
 }
 
-.appointment-complete:hover {
+.appointment-complete:hover:not(:disabled) {
   background: #5b9275;
   color: #ffffff;
 }
@@ -1619,36 +1532,36 @@ body:has(.booking-confirmation[open]) { overflow: hidden; }
   cursor: not-allowed;
 }
 
-.master-status {
+.catalog-status {
   display: inline-block;
   padding: 5px 10px;
   border-radius: 20px;
   font-size: 12px;
 }
 
-.master-status-active {
+.catalog-status-active {
   background: #e8f3ec;
   color: #47785a;
 }
 
-.master-status-inactive {
+.catalog-status-inactive {
   background: #f5eeee;
   color: #a34d49;
 }
 
-.site-button.master-status-toggle {
+.site-button.catalog-status-toggle {
   border-color: #d9534f;
   background: #fff;
   color: #d9534f;
 }
 
-.master-status-toggle:hover:not(:disabled) {
+.catalog-status-toggle:hover:not(:disabled) {
   border-color: #fff;
   background: #d9534f;
   color: #fff;
 }
 
-.master-status-toggle:disabled {
+.catalog-status-toggle:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -1694,22 +1607,22 @@ body:has(.booking-confirmation[open]) { overflow: hidden; }
   overscroll-behavior: contain;
 }
 
-.master-edit-form .service-form-actions button {
+.service-form-actions button {
   border-color: #28643a;
   background: #fff;
   color: #28643a;
 }
 
-.master-edit-form .service-form-actions button[type="submit"] {
+.service-form-actions button[type="submit"] {
   background: #28643a;
   color: #fff;
 }
 
-.master-edit-form .service-form-actions button[type="submit"]:hover:not(:disabled) {
+.service-form-actions button[type="submit"]:hover:not(:disabled) {
   background: #194b2a;
 }
 
-.master-edit-form .service-form-actions button[type="button"]:hover:not(:disabled) {
+.service-form-actions button[type="button"]:hover:not(:disabled) {
   background: #edf5ef;
 }
 
