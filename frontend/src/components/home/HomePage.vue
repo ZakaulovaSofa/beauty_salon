@@ -1,3 +1,8 @@
+<script setup lang="ts">
+const emit = defineEmits<{
+  navigate: [page: string]
+}>()
+</script>
 
 <template>
   <main id="home" class="main">
@@ -20,9 +25,13 @@
       </div>
 
       <div class="booking">
-        <a href="#booking" class="booking-button">
+        <button
+          type="button"
+          class="booking-button"
+          @click="emit('navigate', 'services')"
+        >
           Записаться онлайн
-        </a>
+        </button>
       </div>
     </section>
   </main>

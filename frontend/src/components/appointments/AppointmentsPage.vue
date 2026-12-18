@@ -1,5 +1,6 @@
+
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import type {
   Appointment,
@@ -49,6 +50,27 @@ function mapStatus(
 ): AppointmentStatus {
   return status === 'planned' ? 'upcoming' : status
 }
+
+// Сортировка: предстоящие → завершённые → отменённые.
+// Внутри каждой группы записи идут по времени начала.
+const sortedAppointments = computed(() => {
+  const statusPriority: Record<AppointmentStatus, number> = {
+    upcoming: 0,
+    completed: 1,
+    cancelled: 2,
+  }
+
+  return [...appointments.value].sort((a, b) => {
+    const priorityDifference =
+      statusPriority[a.status] - statusPriority[b.status]
+
+    if (priorityDifference !== 0) {
+      return priorityDifference
+    }
+
+    return Date.parse(a.startTime) - Date.parse(b.startTime)
+  })
+})
 
 function canCancel(appointment: AppointmentView): boolean {
   if (appointment.status !== 'upcoming') {
@@ -208,11 +230,11 @@ onMounted(loadAppointments)
       </div>
 
       <div
-        v-else-if="appointments.length > 0"
+        v-else-if="sortedAppointments.length > 0"
         class="appointments-list"
       >
         <article
-          v-for="appointment in appointments"
+          v-for="appointment in sortedAppointments"
           :key="appointment.id"
           class="appointment-card"
         >

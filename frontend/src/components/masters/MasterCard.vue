@@ -1,12 +1,18 @@
 <script setup lang="ts">
 import type { Master } from '../../types'
 
-defineProps<{
-  master: Master
-  isAdmin: boolean
-  isUpdating: boolean
-  isEditing: boolean
-}>()
+withDefaults(
+  defineProps<{
+    master: Master
+    isAdmin: boolean
+    isUpdating: boolean
+    isEditing: boolean
+    isSelecting?: boolean
+  }>(),
+  {
+    isSelecting: false,
+  },
+)
 
 const emit = defineEmits<{
   details: [masterId: number]
@@ -62,7 +68,7 @@ const emit = defineEmits<{
       type="button"
       @click="emit('details', master.id)"
     >
-      Подробнее →
+      {{ isSelecting ? 'Выбрать мастера →' : 'Подробнее →' }}
     </button>
 
     <button

@@ -10,6 +10,10 @@ const props = defineProps<{
   isAdmin: boolean
 }>()
 
+const emit = defineEmits<{
+  book: [service: Service]
+}>()
+
 const services = ref<Service[]>([])
 const isLoading = ref(true)
 const errorMessage = ref('')
@@ -30,6 +34,7 @@ watch(isFormVisible, (isVisible) => {
 onBeforeUnmount(() => {
   document.body.style.overflow = previousBodyOverflow
 })
+
 const isSaving = ref(false)
 const editingServiceId = ref<number | null>(null)
 
@@ -45,7 +50,7 @@ function mapApiService(service: ApiService): Service {
     description: service.description ?? '',
     price: Number(service.price),
     duration: service.duration_minutes,
-    status: service.status as 'active' | 'inactive',
+    status: service.status,
   }
 }
 
@@ -59,7 +64,6 @@ async function loadServices() {
       : '/services'
 
     const response = await apiRequest<ApiService[]>(endpoint)
-
     services.value = response.map(mapApiService)
   } catch (error) {
     errorMessage.value =
@@ -120,8 +124,8 @@ async function saveService() {
     return
   }
 
-  if (!Number.isFinite(price) || price < 0) {
-    actionError.value = 'Цена должна быть неотрицательным числом.'
+  if (!Number.isFinite(price) || price < 0 || !Number.isInteger(price)) {
+    actionError.value = 'Цена должна быть неотрицательным целым числом.'
     return
   }
 
@@ -141,7 +145,6 @@ async function saveService() {
 
   try {
     const isEditing = editingServiceId.value !== null
-
     const path = isEditing
       ? `/services/${editingServiceId.value}`
       : '/services'
@@ -183,9 +186,7 @@ async function changeServiceStatus(service: Service) {
       `/services/${service.id}`,
       {
         method: 'PATCH',
-        body: JSON.stringify({
-          status: nextStatus,
-        }),
+        body: JSON.stringify({ status: nextStatus }),
       },
     )
 
@@ -213,74 +214,71 @@ onMounted(loadServices)
   </div>
 
   <div
-  v-if="isAdmin && isFormVisible"
-  class="service-modal-overlay"
-  @click.self="resetForm"
->
-  <form
-    class="service-form"
-    @submit.prevent="saveService"
+    v-if="isAdmin && isFormVisible"
+    class="service-modal-overlay"
+    @click.self="resetForm"
   >
-    <h2>
-      {{ editingServiceId === null ? 'Новая услуга' : 'Редактирование услуги' }}
-    </h2>
+    <form class="service-form" @submit.prevent="saveService">
+      <h2>
+        {{ editingServiceId === null ? 'Новая услуга' : 'Редактирование услуги' }}
+      </h2>
 
-    <label>
-      Название
-      <input
-        v-model="formName"
-        type="text"
-        maxlength="255"
-        required
-      />
-    </label>
+      <label>
+        Название
+        <input
+          v-model="formName"
+          type="text"
+          maxlength="255"
+          required
+        />
+      </label>
 
-    <label>
-      Описание
-      <textarea v-model="formDescription" />
-    </label>
+      <label>
+        Описание
+        <textarea v-model="formDescription" />
+      </label>
 
-    <label>
-      Цена (₽)
-      <input
-        v-model.number="formPrice"
-        type="number"
-        min="0"
-        step="1"
-        required
-      />
-    </label>
+      <label>
+        Цена (₽)
+        <input
+          v-model.number="formPrice"
+          type="number"
+          min="0"
+          step="1"
+          required
+        />
+      </label>
 
-    <label>
-      Длительность (минуты)
-      <input
-        v-model.number="formDuration"
-        type="number"
-        min="1"
-        step="1"
-        required
-      />
-    </label>
+      <label>
+        Длительность (минуты)
+        <input
+          v-model.number="formDuration"
+          type="number"
+          min="1"
+          step="1"
+          required
+        />
+      </label>
 
-    <p v-if="actionError" role="alert">
-      {{ actionError }}
-    </p>
+      <p v-if="actionError" role="alert">
+        {{ actionError }}
+      </p>
 
-    <div class="service-form-actions">
-      <button type="submit" :disabled="isSaving">
-        {{ isSaving ? 'Сохранение...' : 'Сохранить' }}
-      </button>
+      <div class="service-form-actions">
+        <button type="submit" :disabled="isSaving">
+          {{ isSaving ? 'Сохранение...' : 'Сохранить' }}
+        </button>
 
-      <button
-        type="button"
-        :disabled="isSaving"
-        @click="resetForm"
-      >
-        Отмена
-      </button>
-    </div>
-  </form>
-</div>
+        <button
+          type="button"
+          :disabled="isSaving"
+          @click="resetForm"
+        >
+          Отмена
+        </button>
+      </div>
+    </form>
+  </div>
 
   <p v-if="actionError && !isFormVisible" role="alert">
     {{ actionError }}
@@ -306,6 +304,7 @@ onMounted(loadServices)
       :is-admin="isAdmin"
       @edit="startEdit"
       @change-status="changeServiceStatus"
+      @book="emit('book', $event)"
     />
   </div>
 </template>

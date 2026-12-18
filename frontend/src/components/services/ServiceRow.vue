@@ -9,6 +9,7 @@ defineProps<{
 const emit = defineEmits<{
   edit: [service: Service]
   changeStatus: [service: Service]
+  book: [service: Service]
 }>()
 </script>
 
@@ -24,10 +25,7 @@ const emit = defineEmits<{
 
     <span class="service-duration">{{ service.duration }} мин</span>
 
-    <span
-      v-if="isAdmin"
-      class="service-status"
-    >
+    <span v-if="isAdmin" class="service-status">
       {{ service.status === 'inactive' ? 'Неактивна' : 'Активна' }}
     </span>
 
@@ -53,6 +51,7 @@ const emit = defineEmits<{
       v-if="!isAdmin && service.status !== 'inactive'"
       class="service-booking"
       type="button"
+      @click="emit('book', service)"
     >
       Записаться
     </button>

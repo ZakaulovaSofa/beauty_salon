@@ -10,13 +10,14 @@ import type { Master, ApiMaster, ApiUser } from '../../types'
 import { apiRequest, ApiError } from '../../api/http'
 
 import MasterCard from './MasterCard.vue'
-
 const props = defineProps<{
   isAdmin: boolean
+  serviceId?: number | null
 }>()
 
 const emit = defineEmits<{
   openMaster: [master: Master]
+  selectMaster: [master: Master]
 }>()
 
 const masters = ref<Master[]>([])
@@ -85,10 +86,12 @@ async function loadMasters() {
     let offset = 0
 
     while (true) {
-      const endpoint = props.isAdmin
-        ? `/masters?status=all&limit=${batchSize}&offset=${offset}`
-        : `/masters?limit=${batchSize}&offset=${offset}`
-
+      const endpoint =
+        props.serviceId != null
+          ? `/masters?service_id=${props.serviceId}&limit=${batchSize}&offset=${offset}`
+          : props.isAdmin
+            ? `/masters?status=all&limit=${batchSize}&offset=${offset}`
+            : `/masters?limit=${batchSize}&offset=${offset}`
       const batch = await apiRequest<ApiMaster[]>(endpoint)
 
       loadedMasters.push(...batch)
@@ -436,7 +439,13 @@ function showMasterDetails(masterId: number) {
     (item) => item.id === masterId,
   )
 
-  if (master) {
+  if (!master) {
+    return
+  }
+
+  if (props.serviceId != null) {
+    emit('selectMaster', master)
+  } else {
     emit('openMaster', master)
   }
 }
@@ -453,7 +462,15 @@ onBeforeUnmount(() => {
 <template>
   <main class="masters-main">
     <section class="masters-content">
-      <h1>{{ isAdmin ? 'Управление мастерами' : 'Список мастеров' }}</h1>
+      <h1>
+  {{
+    isAdmin
+      ? 'Управление мастерами'
+      : props.serviceId != null
+        ? 'Выберите мастера'
+        : 'Список мастеров'
+  }}
+</h1>
 
       <div v-if="isAdmin" class="masters-admin-toolbar">
   <button
@@ -474,7 +491,11 @@ onBeforeUnmount(() => {
       </p>
 
       <p v-else-if="masters.length === 0">
-        Пока нет доступных мастеров.
+        {{
+          props.serviceId != null
+            ? 'Для этой услуги пока нет доступных мастеров.'
+            : 'Пока нет доступных мастеров.'
+        }}
       </p>
 
       <p v-if="actionError" class="auth-error" role="alert">
@@ -486,14 +507,15 @@ onBeforeUnmount(() => {
         class="masters-list"
       >
         <MasterCard
-          v-for="master in visibleMasters"
-          :key="master.id"
-          :master="master"
-          :is-admin="isAdmin"
-          :is-updating="processingMasterId === master.id"
-          :is-editing="editingMasterId === master.id"
-          @details="showMasterDetails"
-          @change-status="changeMasterStatus"
+  v-for="master in visibleMasters"
+  :key="master.id"
+  :master="master"
+  :is-admin="isAdmin"
+  :is-updating="processingMasterId === master.id"
+  :is-editing="editingMasterId === master.id"
+  :is-selecting="props.serviceId != null"
+  @details="showMasterDetails"
+  @change-status="changeMasterStatus"
           @edit="openEditMaster"
         />
       </div>
@@ -503,6 +525,14 @@ onBeforeUnmount(() => {
         class="masters-pagination"
         aria-label="Страницы мастеров"
       >
+        <button
+          v-if="currentPage > 1"
+          type="button"
+          @click="goToPage(currentPage - 1)"
+        >
+          Предыдущая
+        </button>
+
         <button
           v-if="visiblePageNumbers[0] > 1"
           type="button"

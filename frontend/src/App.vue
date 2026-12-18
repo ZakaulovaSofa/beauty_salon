@@ -1,10 +1,10 @@
-
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import AppointmentsPage from './components/appointments/AppointmentsPage.vue'
 
 import type {
   ApiMeResponse,
+  ApiMasterService,
   Appointment,
   Master,
   Service,
@@ -42,10 +42,48 @@ const userName = ref('')
 const userRole = ref<UserRole>('client')
 
 const selectedMaster = ref<Master | null>(null)
-
 const selectedBookingService = ref<Service | null>(null)
 const selectedBookingMaster = ref<Master | null>(null)
+const isSelectingMaster = ref(false)
 const appointments = ref<Appointment[]>([])
+
+watch(
+  () => [
+    currentPage.value,
+    isSelectingMaster.value,
+    userRole.value,
+    selectedMaster.value?.name,
+  ],
+  () => {
+    const titles: Record<string, string> = {
+      home: 'Look & Lock',
+      services: 'Услуги салона — Look & Lock',
+      appointments: 'Мои записи — Look & Lock',
+      login: 'Вход — Look & Lock',
+      register: 'Регистрация — Look & Lock',
+      booking: 'Онлайн-запись — Look & Lock',
+      schedule: 'Расписание мастера — Look & Lock',
+      'master-details': selectedMaster.value
+        ? `${selectedMaster.value.name} — Look & Lock`
+        : 'Профиль мастера — Look & Lock',
+      forbidden: 'Доступ запрещён — Look & Lock',
+      'not-found': 'Страница не найдена — Look & Lock',
+    }
+
+    if (currentPage.value === 'masters') {
+      document.title = isSelectingMaster.value
+        ? 'Выбор мастера — Look & Lock'
+        : userRole.value === 'admin'
+          ? 'Управление мастерами — Look & Lock'
+          : 'Наши мастера — Look & Lock'
+
+      return
+    }
+
+    document.title = titles[currentPage.value] ?? 'Look & Lock'
+  },
+  { immediate: true },
+)
 
 function setAuthenticatedUser(user: ApiMeResponse) {
   isAuthenticated.value = true
@@ -63,15 +101,19 @@ function openPage(page: string) {
   }
 
   if (
-  page === 'appointments' &&
-  (
-    !isAuthenticated.value ||
-    (userRole.value !== 'client' && userRole.value !== 'admin')
-  )
-) {
-  currentPage.value = 'forbidden'
-  return
-}
+    page === 'appointments' &&
+    (
+      !isAuthenticated.value ||
+      (userRole.value !== 'client' && userRole.value !== 'admin')
+    )
+  ) {
+    currentPage.value = 'forbidden'
+    return
+  }
+
+  if (page !== 'masters') {
+    isSelectingMaster.value = false
+  }
 
   const knownPages = [
     'home',
@@ -99,13 +141,20 @@ function logoutUser() {
   isAuthenticated.value = false
   userRole.value = 'client'
   userName.value = ''
+  selectedBookingService.value = null
+  selectedBookingMaster.value = null
+  isSelectingMaster.value = false
   currentPage.value = 'home'
 }
 
 function openMasterDetails(master: Master) {
+  isSelectingMaster.value = false
+  selectedBookingService.value = null
+  selectedBookingMaster.value = null
   selectedMaster.value = master
   currentPage.value = 'master-details'
 }
+
 function updateMasterPhoto(photoUrl: string | null) {
   if (!selectedMaster.value) {
     return
@@ -113,9 +162,65 @@ function updateMasterPhoto(photoUrl: string | null) {
 
   selectedMaster.value.avatar = photoUrl ?? undefined
 }
+
+function startBookingFromService(service: Service) {
+  selectedBookingService.value = service
+  selectedBookingMaster.value = null
+  isSelectingMaster.value = true
+  currentPage.value = 'masters'
+}
+
+async function selectMasterForBooking(master: Master) {
+  const service = selectedBookingService.value
+
+  if (!service || !isSelectingMaster.value) {
+    return
+  }
+
+  try {
+    const links = await apiRequest<ApiMasterService[]>(
+      `/masters/${master.id}/services`,
+    )
+
+    const masterService = links.find(
+      (link) =>
+        link.service_id === service.id &&
+        link.status === 'active' &&
+        link.service.status === 'active',
+    )
+
+    if (!masterService) {
+      window.alert('Эта услуга больше недоступна у выбранного мастера.')
+      return
+    }
+
+    selectedBookingService.value = {
+      ...service,
+      masterServiceId: masterService.id,
+      masterServiceStatus: masterService.status,
+      name: masterService.service.name,
+      description: masterService.service.description ?? '',
+      price: Number(masterService.service.price),
+      duration: masterService.service.duration_minutes,
+      status: masterService.service.status,
+    }
+
+    selectedBookingMaster.value = master
+    isSelectingMaster.value = false
+    currentPage.value = 'booking'
+  } catch (error) {
+    window.alert(
+      error instanceof ApiError
+        ? error.message
+        : 'Не удалось загрузить услуги выбранного мастера.',
+    )
+  }
+}
+
 function openBooking(service: Service, master: Master) {
   selectedBookingService.value = service
   selectedBookingMaster.value = master
+  isSelectingMaster.value = false
   currentPage.value = 'booking'
 }
 
@@ -144,27 +249,31 @@ onMounted(async () => {
 
 <template>
   <div class="page">
+    <AppHeader
+      v-if="currentPage !== 'forbidden' && currentPage !== 'not-found'"
+      :is-authenticated="isAuthenticated"
+      :user-name="userName"
+      :user-role="userRole"
+      @navigate="openPage"
+      @logout="logoutUser"
+    />
 
-   <AppHeader
-  v-if="currentPage !== 'forbidden' && currentPage !== 'not-found'"
-  :is-authenticated="isAuthenticated"
-  :user-name="userName"
-  :user-role="userRole"
-  @navigate="openPage"
-  @logout="logoutUser"
-/>
-
-    <HomePage v-if="currentPage === 'home'" />
+    <HomePage
+      v-if="currentPage === 'home'"
+      @navigate="openPage"
+    />
 
     <ServicesPage
-  v-else-if="currentPage === 'services'"
-  :is-admin="userRole === 'admin'"
-/>
+      v-else-if="currentPage === 'services'"
+      :is-admin="userRole === 'admin'"
+      @book="startBookingFromService"
+    />
+
     <AppointmentsPage
-  v-else-if="currentPage === 'appointments'"
-  :user-role="userRole"
-  @navigate="openPage"
-/>
+      v-else-if="currentPage === 'appointments'"
+      :user-role="userRole"
+      @navigate="openPage"
+    />
 
     <LoginPage
       v-else-if="currentPage === 'login'"
@@ -173,47 +282,48 @@ onMounted(async () => {
     />
 
     <RegisterPage
-  v-else-if="currentPage === 'register'"
-  @navigate="openPage"
-  @login="loginUser"
-/>
+      v-else-if="currentPage === 'register'"
+      @navigate="openPage"
+      @login="loginUser"
+    />
 
     <MasterSchedulePage
-  v-else-if="currentPage === 'schedule' && userRole === 'master'"
-/>
+      v-else-if="currentPage === 'schedule' && userRole === 'master'"
+    />
 
     <MastersPage
-  v-else-if="currentPage === 'masters'"
-  :is-admin="userRole === 'admin'"
-  @open-master="openMasterDetails"
-/>
+      v-else-if="currentPage === 'masters'"
+      :is-admin="userRole === 'admin'"
+      :service-id="isSelectingMaster ? selectedBookingService?.id ?? null : null"
+      @open-master="openMasterDetails"
+      @select-master="selectMasterForBooking"
+    />
 
-   <MasterDetailsPage
-  v-else-if="currentPage === 'master-details' && selectedMaster"
-  :master="selectedMaster"
-  :is-admin="userRole === 'admin'"
-  @book="openBooking"
-  @photo-updated="updateMasterPhoto"
-/>
+    <MasterDetailsPage
+      v-else-if="currentPage === 'master-details' && selectedMaster"
+      :master="selectedMaster"
+      :is-admin="userRole === 'admin'"
+      @book="openBooking"
+      @photo-updated="updateMasterPhoto"
+    />
 
     <BookingPage
-  v-else-if="
-    currentPage === 'booking' &&
-    selectedBookingService &&
-    selectedBookingMaster
-  "
-  :service="selectedBookingService"
-  :master="selectedBookingMaster"
-  @confirmed="addAppointment"
-  @navigate="openPage"
-/>
-<ForbiddenPage v-else-if="currentPage === 'forbidden'" />
+      v-else-if="
+        currentPage === 'booking' &&
+        selectedBookingService &&
+        selectedBookingMaster
+      "
+      :service="selectedBookingService"
+      :master="selectedBookingMaster"
+      @confirmed="addAppointment"
+      @navigate="openPage"
+    />
 
-<NotFoundPage v-else />
+    <ForbiddenPage v-else-if="currentPage === 'forbidden'" />
+    <NotFoundPage v-else />
 
-<AppFooter
-  v-if="currentPage !== 'forbidden' && currentPage !== 'not-found'"
-/>
-
+    <AppFooter
+      v-if="currentPage !== 'forbidden' && currentPage !== 'not-found'"
+    />
   </div>
 </template>
