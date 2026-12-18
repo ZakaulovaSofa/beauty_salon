@@ -9,6 +9,7 @@ import {
 import type { Master, ApiMaster, ApiUser } from '../../types'
 import { apiRequest, ApiError } from '../../api/http'
 
+import ClientPicker from './ClientPicker.vue'
 import MasterCard from './MasterCard.vue'
 const props = defineProps<{
   isAdmin: boolean
@@ -33,9 +34,11 @@ const editExperience = ref(0)
 const editDescription = ref('')
 const isSavingEdit = ref(false)
 const editError = ref('')
-const masterUsers = ref<ApiUser[]>([])
+let loadVersion = 0
+const roleChanged = ref(false)
+const clients = ref<ApiUser[]>([])
 const isCreateModalOpen = ref(false)
-const isLoadingMasterUsers = ref(false)
+const isLoadingClients = ref(false)
 const isCreatingMaster = ref(false)
 
 const newMasterUserId = ref<number | null>(null)
@@ -267,7 +270,9 @@ async function openCreateMaster() {
   }
 
   createError.value = ''
-  masterUsers.value = []
+  const version = ++loadVersion
+  roleChanged.value = false
+  clients.value = []
   newMasterUserId.value = null
   newMasterExperience.value = 0
   newMasterDescription.value = ''
@@ -275,7 +280,7 @@ async function openCreateMaster() {
   previousBodyOverflow = document.body.style.overflow
   document.body.style.overflow = 'hidden'
   isCreateModalOpen.value = true
-  isLoadingMasterUsers.value = true
+  isLoadingClients.value = true
 
   try {
     const users: ApiUser[] = []
@@ -284,9 +289,10 @@ async function openCreateMaster() {
 
     while (true) {
       const batch = await apiRequest<ApiUser[]>(
-        `/users?role=master&limit=${batchSize}&offset=${offset}`,
+        `/users?role=client&limit=${batchSize}&offset=${offset}`,
       )
 
+      if (version !== loadVersion) return
       users.push(...batch)
 
       if (batch.length < batchSize) {
@@ -296,21 +302,17 @@ async function openCreateMaster() {
       offset += batchSize
     }
 
-    masterUsers.value = users
+    clients.value = users
 
-    if (users.length > 0) {
-      newMasterUserId.value = users[0].id
-    } else {
-      createError.value =
-        'Нет учётных записей с ролью мастера. Сначала назначьте пользователю роль master.'
-    }
+    if (!users.length) createError.value = 'Нет клиентов для создания профиля мастера.'
   } catch (error) {
+    if (version !== loadVersion) return
     createError.value =
       error instanceof ApiError
         ? error.message
         : 'Не удалось загрузить список пользователей.'
   } finally {
-    isLoadingMasterUsers.value = false
+    if (version === loadVersion) isLoadingClients.value = false
   }
 }
 
@@ -319,6 +321,7 @@ function closeCreateMaster(force = false) {
     return
   }
 
+  ++loadVersion
   isCreateModalOpen.value = false
   document.body.style.overflow = previousBodyOverflow
   previousBodyOverflow = ''
@@ -326,7 +329,9 @@ function closeCreateMaster(force = false) {
 
 async function saveNewMaster() {
   if (
+    !props.isAdmin ||
     newMasterUserId.value === null ||
+    !clients.value.some(user => user.id === newMasterUserId.value) ||
     isCreatingMaster.value
   ) {
     return
@@ -334,7 +339,8 @@ async function saveNewMaster() {
 
   if (
     !Number.isInteger(newMasterExperience.value) ||
-    newMasterExperience.value < 0
+    newMasterExperience.value < 0 ||
+    newMasterExperience.value > 2147483647
   ) {
     createError.value =
       'Стаж должен быть целым неотрицательным числом.'
@@ -345,6 +351,14 @@ async function saveNewMaster() {
   createError.value = ''
 
   try {
+    if (!roleChanged.value) {
+      await apiRequest<ApiUser>(`/users/${newMasterUserId.value}/role`, {
+        method: 'PATCH',
+        body: JSON.stringify({ role: 'master' }),
+      })
+      roleChanged.value = true
+    }
+
     const response = await apiRequest<ApiMaster>('/masters', {
       method: 'POST',
       body: JSON.stringify({
@@ -367,20 +381,17 @@ async function saveNewMaster() {
       status: response.status,
     })
 
-   sortMasters()
-
-const createdMasterIndex = masters.value.findIndex(
-  (master) => master.id === response.id,
-)
-
-currentPage.value = Math.floor(createdMasterIndex / pageSize) + 1
-
+    sortMasters()
+    const createdMasterIndex = masters.value.findIndex(
+      (master) => master.id === response.id,
+    )
+    currentPage.value = Math.floor(createdMasterIndex / pageSize) + 1
     closeCreateMaster(true)
   } catch (error) {
-    createError.value =
-      error instanceof ApiError
-        ? error.message
-        : 'Не удалось создать профиль мастера.'
+    const reason = error instanceof ApiError ? error.message : 'Ошибка запроса.'
+    createError.value = roleChanged.value
+      ? `Роль уже изменена. Создание профиля не подтверждено. ${reason} Повторите отправку без повторной смены роли.`
+      : `Не удалось подтвердить смену роли. ${reason}`
   } finally {
     isCreatingMaster.value = false
   }
@@ -453,7 +464,8 @@ function showMasterDetails(masterId: number) {
 onMounted(loadMasters)
 
 onBeforeUnmount(() => {
-  if (isEditModalOpen.value) {
+  ++loadVersion
+  if (isEditModalOpen.value || isCreateModalOpen.value) {
     document.body.style.overflow = previousBodyOverflow
   }
 })
@@ -634,39 +646,24 @@ onBeforeUnmount(() => {
   >
     <h2>Создание профиля мастера</h2>
 
-    <p v-if="isLoadingMasterUsers" role="status">
+    <p v-if="isLoadingClients" role="status">
       Загрузка учётных записей...
     </p>
 
     <template v-else>
-      <label>
-        Учётная запись мастера
-
-        <select
-          v-model.number="newMasterUserId"
-          required
-          :disabled="masterUsers.length === 0"
-        >
-          <option :value="null" disabled>
-            Выберите пользователя
-          </option>
-
-          <option
-            v-for="user in masterUsers"
-            :key="user.id"
-            :value="user.id"
-          >
-            {{ user.first_name }} {{ user.last_name }}
-            — {{ user.login }} (ID: {{ user.id }})
-          </option>
-        </select>
-      </label>
+      <ClientPicker
+        v-model="newMasterUserId"
+        :clients="clients"
+        :disabled="isCreatingMaster || roleChanged"
+      />
 
       <label>
         Стаж (полных лет)
 
         <input
           v-model.number="newMasterExperience"
+          :disabled="isCreatingMaster"
+          max="2147483647"
           type="number"
           min="0"
           step="1"
@@ -677,7 +674,7 @@ onBeforeUnmount(() => {
       <label>
         Описание / специализация
 
-        <textarea v-model="newMasterDescription" />
+        <textarea :disabled="isCreatingMaster" v-model="newMasterDescription" />
       </label>
     </template>
 
@@ -689,12 +686,12 @@ onBeforeUnmount(() => {
       <button
         type="submit"
         :disabled="
-          isLoadingMasterUsers ||
+          isLoadingClients ||
           isCreatingMaster ||
           newMasterUserId === null
         "
       >
-        {{ isCreatingMaster ? 'Создание...' : 'Создать профиль' }}
+        {{ isCreatingMaster ? 'Создание...' : roleChanged ? 'Повторить создание' : 'Создать профиль' }}
       </button>
 
       <button
