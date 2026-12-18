@@ -1,6 +1,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import BookingCalendar from './BookingCalendar.vue'
 
 import type {
   Appointment,
@@ -40,7 +41,7 @@ const availabilityError = ref('')
 
 const errorMessage = ref('')
 const conflict = ref<ApiError['conflictingAppointment']>()
-const showConfirmation = ref(false)
+const confirmation = ref<HTMLDialogElement | null>(null)
 const isConfirmed = ref(false)
 const isSubmitting = ref(false)
 
@@ -127,6 +128,7 @@ async function loadAvailability() {
 watch(
   () => [selectedDate.value, props.service.masterServiceId] as const,
   () => {
+    handleDateChange()
     void loadAvailability()
   },
   { immediate: true },
@@ -136,7 +138,7 @@ function handleDateChange() {
   selectedTime.value = ''
   conflict.value = undefined
   errorMessage.value = ''
-  showConfirmation.value = false
+  confirmation.value?.close()
   isConfirmed.value = false
 }
 
@@ -159,12 +161,7 @@ function saveBooking() {
   conflict.value = undefined
   errorMessage.value = ''
   isConfirmed.value = false
-  showConfirmation.value = true
-}
-
-function cancelConfirmation() {
-  showConfirmation.value = false
-  isConfirmed.value = false
+  confirmation.value?.showModal()
 }
 
 // Создание настоящей записи в базе данных
@@ -174,6 +171,7 @@ async function confirmBooking() {
   }
 
   if (!props.service.masterServiceId || !selectedSlot.value) {
+    confirmation.value?.close()
     errorMessage.value = 'Выбранный интервал больше недоступен.'
     return
   }
@@ -210,8 +208,9 @@ async function confirmBooking() {
     emit('confirmed', appointment)
 
     isConfirmed.value = true
-    showConfirmation.value = false
+    confirmation.value?.close()
   } catch (error) {
+    confirmation.value?.close()
     if (error instanceof ApiError) {
       if (error.status === 401) {
         errorMessage.value =
@@ -226,7 +225,6 @@ async function confirmBooking() {
 
       // Если время заняли, обновляем свободные интервалы.
       if (error.status === 409) {
-        showConfirmation.value = false
         await loadAvailability()
       }
     } else {
@@ -242,201 +240,123 @@ async function confirmBooking() {
 <template>
   <main class="booking-main">
     <section class="booking-content">
-      <h1>Запись на услугу</h1>
+      <h1>{{ isConfirmed ? 'Вы записаны!' : 'Запись на услугу' }}</h1>
 
       <div class="booking-form-card">
-        <div class="booking-topline">
-          <span>{{ props.service.name }} от мастера</span>
+        <header class="booking-summary">
+          <div>
+            <h2>{{ props.service.name }}</h2>
+            <p>Мастер: <strong>{{ props.master.name }}</strong></p>
+            <p v-if="props.service.description" class="booking-description">{{ props.service.description }}</p>
+          </div>
+          <div class="booking-cost">
+            <strong>{{ props.service.price.toLocaleString('ru-RU') }} ₽</strong>
+            <span>{{ props.service.duration }} мин</span>
+          </div>
+        </header>
 
-          <span class="booking-master-badge">
-            {{ props.master.name }}
-          </span>
+        <div v-if="isConfirmed" class="booking-success" role="status">
+          <p>{{ formattedDate }} · {{ formattedSelectedTime }}</p>
+          <button type="button" class="site-button account-action" @click="emit('navigate', 'appointments')">
+            Мои записи
+          </button>
         </div>
 
-        <div class="booking-description">
-          <label>Описание услуги:</label>
+        <template v-else>
+          <div class="booking-choice">
+            <section>
+              <h3>Дата</h3>
+              <BookingCalendar v-model="selectedDate" :today="today" />
+            </section>
+            <section class="booking-time-section">
+              <h3>Свободное время</h3>
+              <p class="booking-day" aria-live="polite">{{ formattedDate }}</p>
+              <p v-if="isLoadingSlots">
+                Загрузка свободного времени...
+              </p>
 
-          <div class="booking-description-value">
-            {{ props.service.description }}
+              <p v-else-if="availabilityError" class="booking-error">
+                {{ availabilityError }}
+              </p>
+
+              <div
+                v-else-if="availableSlots.length > 0"
+                class="booking-time-options"
+              >
+                <button
+                  v-for="slot in availableSlots"
+                  :key="slot.start_time"
+                  type="button"
+                  class="booking-time-slot"
+                  :class="{
+                    'booking-time-selected':
+                      selectedTime === slot.start_time
+                  }"
+                  :aria-pressed="selectedTime === slot.start_time"
+                  @click="selectedTime = slot.start_time; conflict = undefined; errorMessage = ''"
+                >
+                  {{ formatTime(slot.start_time) }}–{{ formatTime(slot.end_time) }}
+                </button>
+              </div>
+
+              <div
+                v-else-if="!isLoadingSlots"
+                class="booking-no-time"
+              >
+                <p>На выбранную дату свободного времени нет.</p>
+                <p>Выберите другую дату.</p>
+              </div>
+            </section>
           </div>
-        </div>
 
-        <div class="booking-price-time">
-          <div class="booking-info-item">
-            <span>Цена:</span>
-
-            <span class="booking-info-value">
-              {{ props.service.price.toLocaleString('ru-RU') }} ₽
-            </span>
-          </div>
-
-          <div class="booking-info-item">
-            <span>Время:</span>
-
-            <span class="booking-info-value">
-              {{ props.service.duration }} мин
-            </span>
-          </div>
-        </div>
-
-        <div class="booking-date-section">
-          <label for="booking-date">Выбрать дату:</label>
-
-          <div class="booking-calendar">
-            <div class="booking-calendar-header">
-              Календарь
+          <section v-if="conflict" class="booking-conflict" role="alert">
+            <h2>{{ errorMessage }}</h2>
+            <div class="appointment-card">
+              <div class="appointment-info">
+                <strong>{{ conflict.service }}</strong>
+                <span>Мастер: {{ conflict.master }}</span>
+                <span>{{ formatDate(conflict.start_time.slice(0, 10)) }}</span>
+              </div>
+              <div class="appointment-details">
+                <strong>{{ formatTime(conflict.start_time) }}–{{ formatTime(conflict.end_time) }}</strong>
+              </div>
             </div>
+          </section>
 
-            <div class="booking-calendar-body">
-              <input
-                id="booking-date"
-                v-model="selectedDate"
-                type="date"
-                :min="today"
-                @change="handleDateChange"
-              />
-            </div>
-          </div>
-        </div>
-
-        <div class="booking-time-section">
-          <label>Выбор времени:</label>
-
-          <p v-if="isLoadingSlots">
-            Загрузка свободного времени...
+          <p v-else-if="errorMessage" class="booking-error" role="alert">
+            {{ errorMessage }}
           </p>
 
-          <p v-else-if="availabilityError" class="booking-error">
-            {{ availabilityError }}
-          </p>
-
-          <div
-            v-else-if="availableSlots.length > 0"
-            class="booking-time-options"
+          <button
+            class="site-button account-action booking-save"
+            type="button"
+            :disabled="!selectedSlot || isLoadingSlots || isSubmitting"
+            @click="saveBooking"
           >
-            <button
-              v-for="slot in availableSlots"
-              :key="slot.start_time"
-              type="button"
-              class="booking-time-slot"
-              :class="{
-                'booking-time-selected':
-                  selectedTime === slot.start_time
-              }"
-              :aria-pressed="selectedTime === slot.start_time"
-              @click="selectedTime = slot.start_time; conflict = undefined; errorMessage = ''"
-            >
-              {{ formatTime(slot.start_time) }}–{{ formatTime(slot.end_time) }}
-            </button>
-          </div>
-
-          <div
-            v-else-if="!isLoadingSlots"
-            class="booking-no-time"
-          >
-            <p>На выбранную дату свободного времени нет.</p>
-            <p>Выберите другую дату.</p>
-          </div>
-        </div>
-
-        <section v-if="conflict" class="booking-conflict" role="alert">
-          <h2>{{ errorMessage }}</h2>
-          <div class="appointment-card">
-            <div class="appointment-info">
-              <strong>{{ conflict.service }}</strong>
-              <span>Мастер: {{ conflict.master }}</span>
-              <span>{{ formatDate(conflict.start_time.slice(0, 10)) }}</span>
-            </div>
-            <div class="appointment-details">
-              <strong>{{ formatTime(conflict.start_time) }}–{{ formatTime(conflict.end_time) }}</strong>
-            </div>
-          </div>
-        </section>
-
-        <p v-else-if="errorMessage" class="booking-error" role="alert">
-          {{ errorMessage }}
-        </p>
+            Сохранить
+          </button>
+        </template>
       </div>
 
-      <button
-        class="booking-save"
-        type="button"
-        :disabled="!!conflict || isLoadingSlots || availableSlots.length === 0"
-        @click="saveBooking"
-      >
-        Сохранить
-      </button>
-
-      <!-- Предварительное подтверждение -->
-      <section
-        v-if="showConfirmation && !isConfirmed"
-        class="booking-confirmation"
-      >
-        <h2>Подтверждение:</h2>
-
-        <div class="booking-confirmation-card">
-          <p>Услуга: {{ props.service.name }}</p>
-          <p>Мастер: {{ props.master.name }}</p>
-          <p>
-            Дата и время: {{ formattedDate }},
-            {{ formattedSelectedTime }}
-          </p>
-          <p>
-            Стоимость:
-            {{ props.service.price.toLocaleString('ru-RU') }} ₽
-          </p>
-        </div>
-
+      <dialog ref="confirmation" class="booking-confirmation" aria-labelledby="confirm-title"
+        @cancel="isSubmitting && $event.preventDefault()">
+        <h2 id="confirm-title">Подтвердите запись</h2>
+        <dl>
+          <dt>Услуга</dt><dd>{{ props.service.name }}</dd>
+          <dt>Мастер</dt><dd>{{ props.master.name }}</dd>
+          <dt>Дата</dt><dd>{{ formattedDate }}</dd>
+          <dt>Время</dt><dd>{{ formattedSelectedTime }}</dd>
+          <dt>Стоимость</dt><dd>{{ props.service.price.toLocaleString('ru-RU') }} ₽</dd>
+        </dl>
         <div class="booking-confirmation-actions">
-          <button
-            type="button"
-            :disabled="isSubmitting"
-            @click="confirmBooking"
-          >
-            {{ isSubmitting ? 'Отправка...' : 'Подтвердить' }}
-          </button>
-
-          <button
-            type="button"
-            class="booking-cancel"
-            :disabled="isSubmitting"
-            @click="cancelConfirmation"
-          >
+          <button type="button" class="site-button" :disabled="isSubmitting" @click="confirmation?.close()">
             Отмена
           </button>
+          <button type="button" class="site-button account-action" :disabled="isSubmitting" @click="confirmBooking">
+            {{ isSubmitting ? 'Отправка…' : 'Подтвердить' }}
+          </button>
         </div>
-      </section>
-
-      <!-- Успешная запись -->
-      <section
-        v-if="isConfirmed"
-        class="booking-success-panel"
-      >
-        <h2>Подтверждение:</h2>
-
-        <div class="booking-success-details">
-          <p>Услуга: {{ props.service.name }}</p>
-          <p>Мастер: {{ props.master.name }}</p>
-          <p>
-            Дата и время: {{ formattedDate }},
-            {{ formattedSelectedTime }}
-          </p>
-          <p>
-            Стоимость:
-            {{ props.service.price.toLocaleString('ru-RU') }} ₽
-          </p>
-        </div>
-
-        <p class="booking-success-line">
-          Вы записаны! Ждём вас. Запись можно посмотреть в разделе
-          <a
-            href="#appointments"
-            @click.prevent="emit('navigate', 'appointments')"
-          >
-            Мои записи
-          </a>
-        </p>
-      </section>
+      </dialog>
     </section>
   </main>
 </template>
