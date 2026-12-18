@@ -22,72 +22,62 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <article class="master-card">
+  <article class="catalog-card master-card">
     <img
       :src="master.avatar || '/masters/placeholder.webp'"
       :alt="master.avatar ? `Аватар мастера ${master.name}` : ''"
       class="master-avatar"
     />
 
-    <p class="master-name">
-      {{ master.name }}
-    </p>
-
-    <span
-      v-if="isAdmin"
-      class="master-status"
-      :class="`master-status-${master.status}`"
-    >
-      {{ master.status === 'inactive' ? 'Неактивен' : 'Активен' }}
-    </span>
-
-    <div class="master-experience">
-      <span>Стаж</span>
-      <span class="master-experience-placeholder">
-        {{ master.experience }}
-      </span>
+    <div class="master-summary">
+      <div class="master-heading">
+        <h2>{{ master.name }}</h2>
+        <span
+          v-if="isAdmin"
+          class="master-status"
+          :class="`master-status-${master.status}`"
+        >
+          {{ master.status === 'inactive' ? 'Неактивен' : 'Активен' }}
+        </span>
+      </div>
+      <p>{{ master.specialization }}</p>
+      <p class="master-experience">Стаж: {{ master.experience }}</p>
     </div>
 
-    <p class="master-position">
-      {{ master.position }}
-    </p>
+    <div class="master-actions">
+      <button
+        class="site-button"
+        type="button"
+        @click="emit('details', master.id)"
+      >
+        {{ isSelecting ? 'Выбрать мастера' : 'Подробнее' }}
+      </button>
 
-    <p class="master-specialization">
-      Специализация: {{ master.specialization }}
-    </p>
+      <button
+        v-if="isAdmin"
+        class="master-edit-button"
+        type="button"
+        :disabled="isUpdating || isEditing"
+        @click="emit('edit', master.id)"
+      >
+        Изменить профиль
+      </button>
 
-    <button
-      class="master-details"
-      type="button"
-      @click="emit('details', master.id)"
-    >
-      {{ isSelecting ? 'Выбрать мастера →' : 'Подробнее →' }}
-    </button>
-
-    <button
-      v-if="isAdmin"
-      class="master-edit-button"
-      type="button"
-      :disabled="isUpdating || isEditing"
-      @click="emit('edit', master.id)"
-    >
-      Изменить профиль
-    </button>
-
-    <button
-      v-if="isAdmin"
-      class="master-status-toggle"
-      type="button"
-      :disabled="isUpdating || isEditing"
-      @click="emit('changeStatus', master.id)"
-    >
-      {{
-        isUpdating
-          ? 'Обработка...'
-          : master.status === 'inactive'
-            ? 'Активировать'
-            : 'Деактивировать'
-      }}
-    </button>
+      <button
+        v-if="isAdmin"
+        class="master-status-toggle"
+        type="button"
+        :disabled="isUpdating || isEditing"
+        @click="emit('changeStatus', master.id)"
+      >
+        {{
+          isUpdating
+            ? 'Обработка...'
+            : master.status === 'inactive'
+              ? 'Активировать'
+              : 'Деактивировать'
+        }}
+      </button>
+    </div>
   </article>
 </template>

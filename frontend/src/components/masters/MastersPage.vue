@@ -358,7 +358,7 @@ async function saveNewMaster() {
     isCreatingMaster.value = false
   }
 }
-const pageSize = 5
+const pageSize = 6
 const currentPage = ref(1)
 
 const totalPages = computed(() =>

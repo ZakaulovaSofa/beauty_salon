@@ -40,6 +40,7 @@ const authorizedNavigation = computed(() => [
 
     <nav class="navigation" aria-label="Основная навигация">
       <button
+        class="site-button"
         v-for="item in props.isAuthenticated ? authorizedNavigation : navigation"
         :key="item.page"
         type="button"
@@ -54,7 +55,7 @@ const authorizedNavigation = computed(() => [
         <button
           v-if="props.userRole === 'master'"
           type="button"
-          class="account-name"
+          class="site-button account-name"
           title="Открыть мой профиль"
           :aria-label="`${props.userName} — открыть мой профиль`"
           @click="emit('navigate', 'my-profile')"
@@ -62,13 +63,13 @@ const authorizedNavigation = computed(() => [
           {{ props.userName }}
         </button>
         <span v-else class="account-name">{{ props.userName }}</span>
-        <button type="button" class="account-action" @click="emit('logout')">
+        <button type="button" class="site-button account-action" @click="emit('logout')">
           Выйти
         </button>
       </template>
       <template v-else>
-        <button type="button" @click="emit('navigate', 'login')">Войти</button>
-        <button type="button" class="account-action" @click="emit('navigate', 'register')">
+        <button class="site-button" type="button" @click="emit('navigate', 'login')">Войти</button>
+        <button type="button" class="site-button account-action" @click="emit('navigate', 'register')">
           Зарегистрироваться
         </button>
       </template>

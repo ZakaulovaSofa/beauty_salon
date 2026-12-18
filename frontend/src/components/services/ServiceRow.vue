@@ -16,7 +16,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="service-row">
+  <div class="catalog-card service-row">
     <strong class="service-name">{{ service.name }}</strong>
 
     <p class="service-description">
