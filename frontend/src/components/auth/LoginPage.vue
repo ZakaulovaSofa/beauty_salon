@@ -97,7 +97,7 @@ async function loginUser() {
                     {{ errorMessage }}
                 </p>
 
-                <button class="auth-submit" type="submit">
+                <button class="site-button account-action auth-submit" type="submit">
                     Войти
                 </button>
             </form>
@@ -105,7 +105,7 @@ async function loginUser() {
 
         <p class="auth-register">
             Ещё нет аккаунта?
-            <a href="#register" @click.prevent="emit('navigate', 'register')">
+            <a class="site-button" href="#register" @click.prevent="emit('navigate', 'register')">
                 Зарегистрироваться
             </a>
         </p>

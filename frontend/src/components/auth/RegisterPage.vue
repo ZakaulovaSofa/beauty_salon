@@ -136,7 +136,7 @@ async function registerUser() {
           {{ message }}
         </p>
 
-        <button class="register-submit" type="submit">
+        <button class="site-button account-action auth-submit" type="submit">
           Зарегистрироваться
         </button>
       </form>
@@ -144,7 +144,7 @@ async function registerUser() {
 
     <p class="auth-register">
       Уже есть аккаунт?
-      <a href="#login" @click.prevent="emit('navigate', 'login')">
+      <a class="site-button" href="#login" @click.prevent="emit('navigate', 'login')">
         Войти
       </a>
     </p>
