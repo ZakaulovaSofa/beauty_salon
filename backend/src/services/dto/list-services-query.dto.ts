@@ -41,4 +41,30 @@ export class ListServicesQueryDto {
     @IsOptional()
     @IsIn(SERVICE_STATUS_FILTERS)
     status?: ServiceStatusFilter;
+
+    @ApiPropertyOptional({
+        type: 'integer',
+        minimum: 1,
+        maximum: 100,
+        default: 20,
+    })
+    @IsOptional()
+    @ToQueryInteger()
+    @IsInt()
+    @Min(1)
+    @Max(100)
+    limit?: number;
+
+    @ApiPropertyOptional({
+        type: 'integer',
+        minimum: 0,
+        default: 0,
+        description: 'Сколько услуг пропустить',
+    })
+    @IsOptional()
+    @ToQueryInteger()
+    @IsInt()
+    @Min(0)
+    @Max(Number.MAX_SAFE_INTEGER)
+    offset?: number;
 }

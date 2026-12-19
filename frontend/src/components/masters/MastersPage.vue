@@ -11,6 +11,7 @@ import { apiRequest, ApiError } from '../../api/http'
 
 import ClientPicker from './ClientPicker.vue'
 import { mapMaster } from './mapMaster'
+import CatalogPagination from '../CatalogPagination.vue'
 import MasterCard from './MasterCard.vue'
 const props = defineProps<{
   isAdmin: boolean
@@ -297,43 +298,6 @@ const visibleMasters = computed(() => {
   return filteredMasters.value.slice(start, start + pageSize)
 })
 
-const visiblePageNumbers = computed(() => {
-  const total = totalPages.value
-  const current = currentPage.value
-
-  if (total <= 5) {
-    return Array.from({ length: total }, (_, i) => i + 1)
-  }
-
-  if (current <= 3) {
-    return [1, 2, 3]
-  }
-
-  if (current >= total - 2) {
-    return [total - 2, total - 1, total]
-  }
-
-  return [current - 1, current, current + 1]
-})
-
-const lastVisiblePage = computed(() =>
-  visiblePageNumbers.value[
-    visiblePageNumbers.value.length - 1
-  ] ?? 0,
-)
-
-function goToPage(page: number) {
-  if (page < 1 || page > totalPages.value) {
-    return
-  }
-
-  currentPage.value = page
-}
-
-function nextPage() {
-  goToPage(currentPage.value + 1)
-}
-
 function showMasterDetails(masterId: number) {
   const master = masters.value.find(
     (item) => item.id === masterId,
@@ -437,59 +401,12 @@ onBeforeUnmount(() => {
         />
       </div>
 
-      <nav
-        v-if="!isLoading && totalPages > 1"
-        class="masters-pagination"
-        aria-label="Страницы мастеров"
-      >
-        <button
-          v-if="currentPage > 1"
-          type="button"
-          @click="goToPage(currentPage - 1)"
-        >
-          Предыдущая
-        </button>
-
-        <button
-          v-if="visiblePageNumbers[0] > 1"
-          type="button"
-          @click="goToPage(1)"
-        >
-          1
-        </button>
-
-        <span v-if="visiblePageNumbers[0] > 2">...</span>
-
-        <button
-          v-for="page in visiblePageNumbers"
-          :key="page"
-          type="button"
-          :class="{ 'pagination-current': currentPage === page }"
-          :aria-current="currentPage === page ? 'page' : undefined"
-          @click="goToPage(page)"
-        >
-          {{ page }}
-        </button>
-
-        <span v-if="lastVisiblePage < totalPages - 1">...</span>
-
-        <button
-          v-if="lastVisiblePage < totalPages"
-          type="button"
-          @click="goToPage(totalPages)"
-        >
-          {{ totalPages }}
-        </button>
-
-        <button
-          v-if="currentPage < totalPages"
-          class="pagination-next"
-          type="button"
-          @click="nextPage"
-        >
-          Следующая
-        </button>
-      </nav>
+      <CatalogPagination
+        v-if="!isLoading"
+        v-model="currentPage"
+        :total-pages="totalPages"
+        label="Страницы мастеров"
+      />
     </section>
 
     <div

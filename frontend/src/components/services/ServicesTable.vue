@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { fetchAllServices } from '../../api/services'
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 
 import type { ApiService, Service } from '../../types'
 import { apiRequest, ApiError } from '../../api/http'
 
+import CatalogPagination from '../CatalogPagination.vue'
 import ServiceRow from './ServiceRow.vue'
 
 const props = defineProps<{
@@ -61,11 +63,7 @@ async function loadServices() {
   errorMessage.value = ''
 
   try {
-    const endpoint = props.isAdmin
-      ? '/services?status=all'
-      : '/services'
-
-    const response = await apiRequest<ApiService[]>(endpoint)
+    const response = await fetchAllServices(props.isAdmin ? { status: 'all' } : {})
     services.value = response.map(mapApiService)
   } catch (error) {
     errorMessage.value =
@@ -157,7 +155,11 @@ async function saveService() {
     })
 
     updateServiceInList(mapApiService(response))
-    if (!isEditing && statusFilter.value !== response.status) statusFilter.value = 'all'
+    if (!isEditing) {
+      if (statusFilter.value !== response.status) statusFilter.value = 'all'
+      const index = filteredServices.value.findIndex(service => service.id === response.id)
+      if (index >= 0) currentPage.value = Math.floor(index / pageSize) + 1
+    }
     resetForm()
   } catch (error) {
     actionError.value =
@@ -216,7 +218,7 @@ const statusOptions = [
 type StatusFilter = (typeof statusOptions)[number]['value']
 const statusFilter = ref<StatusFilter>('all')
 
-const visibleServices = computed(() => {
+const filteredServices = computed(() => {
   if (!props.isAdmin) return mineOnly.value ? myServices.value : services.value
 
   if (statusFilter.value !== 'all') {
@@ -227,6 +229,23 @@ const visibleServices = computed(() => {
     (a, b) => Number(a.status === 'inactive') - Number(b.status === 'inactive'),
   )
 })
+
+const pageSize = 8
+const currentPage = ref(1)
+const totalPages = computed(() => Math.ceil(filteredServices.value.length / pageSize))
+const visibleServices = computed(() => {
+  const start = (currentPage.value - 1) * pageSize
+  return filteredServices.value.slice(start, start + pageSize)
+})
+
+watch([statusFilter, mineOnly], () => {
+  currentPage.value = 1
+}, { flush: 'sync' })
+
+watch(totalPages, total => {
+  currentPage.value = Math.max(1, Math.min(currentPage.value, total))
+})
+
 const retryMine = ref(0)
 
 watch(
@@ -241,7 +260,7 @@ watch(
     let stale = false
     onCleanup(() => { stale = true })
     try {
-      const result = await apiRequest<ApiService[]>(`/services?master_id=${id}`)
+      const result = await fetchAllServices({ master_id: String(id) })
       if (!stale) myServices.value = result.map(mapApiService)
     } catch {
       if (!stale) assignmentError.value = true
@@ -393,6 +412,13 @@ onMounted(loadServices)
   <p v-else-if="!mineOnly || !assignmentError" class="services-empty" role="status">
     {{ mineOnly ? 'Вам пока не назначены активные услуги.' : 'Пока нет доступных услуг.' }}
   </p>
+
+  <CatalogPagination
+    v-if="mineOnly ? !loadingMine : !isLoading && !errorMessage"
+    v-model="currentPage"
+    :total-pages="totalPages"
+    label="Страницы услуг"
+  />
 </template>
 
 <style scoped>

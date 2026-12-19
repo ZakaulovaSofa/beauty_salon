@@ -50,7 +50,7 @@ export class ServicesService {
         query: ListServicesQueryDto,
         user?: AuthenticatedUser,
     ): Promise<ServiceResponseDto[]> {
-        const { master_id, status } = query;
+        const { master_id, status, limit = 20, offset = 0 } = query;
         const isAdmin = user?.role === Role.ADMIN;
 
         if (status !== undefined && !isAdmin) {
@@ -116,6 +116,8 @@ export class ServicesService {
             attributes: SERVICE_RESPONSE_ATTRIBUTES,
             where,
             order: [['id', 'ASC']],
+            limit,
+            offset,
         });
 
         return services.map((service) => this.toResponse(service));

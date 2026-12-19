@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { fetchAllServices } from '../../api/services'
 import { formatExperience } from './mapMaster'
 import { onBeforeUnmount, computed, ref, watch } from 'vue'
+import CatalogPagination from '../CatalogPagination.vue'
 import ServiceRow from '../services/ServiceRow.vue'
 
 import type {
@@ -183,9 +185,7 @@ async function loadMasterServices() {
     )
 
     if (props.isAdmin) {
-      const allServices = await apiRequest<ApiService[]>(
-        '/services?status=all',
-      )
+      const allServices = await fetchAllServices({ status: 'all' })
 
       const linksByServiceId = new Map(
         links.map((link) => [link.service_id, link]),
@@ -392,12 +392,6 @@ const visibleServices = computed(() => {
 
   return sortedServices.value.slice(start, start + pageSize)
 })
-
-function goToPage(page: number) {
-  if (page >= 1 && page <= totalPages.value) {
-    currentPage.value = page
-  }
-}
 
 function bookService(service: Service) {
   emit('book', service, props.master)
@@ -765,28 +759,12 @@ watch(
           В каталоге пока нет услуг.
         </p>
 
-        <nav
-          v-if="!isLoading && !errorMessage && totalPages > 1"
-          class="master-services-pagination"
-        >
-          <button
-            v-for="page in totalPages"
-            :key="page"
-            type="button"
-            :class="{ 'pagination-current': currentPage === page }"
-            @click="goToPage(page)"
-          >
-            {{ page }}
-          </button>
-
-          <button
-            v-if="currentPage < totalPages"
-            type="button"
-            @click="goToPage(currentPage + 1)"
-          >
-            Следующая
-          </button>
-        </nav>
+        <CatalogPagination
+          v-if="!isLoading && !errorMessage"
+          v-model="currentPage"
+          :total-pages="totalPages"
+          label="Страницы услуг мастера"
+        />
       </section>
 
     </section>
