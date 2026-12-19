@@ -2,7 +2,7 @@
 import {
   ref,
   computed,
-  onMounted,
+  watch,
   onBeforeUnmount,
 } from 'vue'
 
@@ -11,8 +11,10 @@ import { apiRequest, ApiError } from '../../api/http'
 
 import ClientPicker from './ClientPicker.vue'
 import { mapMaster } from './mapMaster'
+import { useCatalogSearch } from '../useCatalogSearch'
 import CatalogPagination from '../CatalogPagination.vue'
 import MasterCard from './MasterCard.vue'
+const { input, search } = useCatalogSearch()
 const props = defineProps<{
   isAdmin: boolean
   serviceId?: number | null
@@ -58,42 +60,39 @@ function sortMasters() {
     return a.id - b.id
   })
 }
-async function loadMasters() {
+async function loadMasters(query: string, signal: AbortSignal) {
   isLoading.value = true
   errorMessage.value = ''
 
   try {
     const loadedMasters: ApiMaster[] = []
     const batchSize = 100
-    let offset = 0
+    const params = new URLSearchParams({ limit: String(batchSize) })
+    if (props.serviceId != null) params.set('service_id', String(props.serviceId))
+    else if (props.isAdmin) params.set('status', 'all')
+    if (query) params.set('search', query)
 
     while (true) {
-      const endpoint =
-        props.serviceId != null
-          ? `/masters?service_id=${props.serviceId}&limit=${batchSize}&offset=${offset}`
-          : props.isAdmin
-            ? `/masters?status=all&limit=${batchSize}&offset=${offset}`
-            : `/masters?limit=${batchSize}&offset=${offset}`
-      const batch = await apiRequest<ApiMaster[]>(endpoint)
-
+      params.set('offset', String(loadedMasters.length))
+      const batch = await apiRequest<ApiMaster[]>(`/masters?${params}`, { signal })
+      if (signal.aborted) return
       loadedMasters.push(...batch)
 
       if (batch.length < batchSize) {
         break
       }
-
-      offset += batchSize
     }
 
     masters.value = loadedMasters.map(mapMaster)
     sortMasters()
   } catch (error) {
+    if (signal.aborted) return
     errorMessage.value =
       error instanceof ApiError
         ? error.message
         : 'Не удалось загрузить список мастеров.'
   } finally {
-    isLoading.value = false
+    if (!signal.aborted) isLoading.value = false
   }
 }
 
@@ -249,6 +248,7 @@ async function saveNewMaster() {
       }),
     })
 
+    input.value = ''
     masters.value.push(mapMaster(response))
 
     sortMasters()
@@ -314,7 +314,12 @@ function showMasterDetails(masterId: number) {
   }
 }
 
-onMounted(loadMasters)
+watch(search, (query, _, onCleanup) => {
+  currentPage.value = 1
+  const controller = new AbortController()
+  onCleanup(() => controller.abort())
+  void loadMasters(query, controller.signal)
+}, { immediate: true })
 
 onBeforeUnmount(() => {
   ++loadVersion
@@ -347,18 +352,30 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <div v-if="isAdmin" class="catalog-filters" role="group" aria-label="Статус мастера">
-        <button
-          v-for="option in statusOptions"
-          :key="option.value"
-          type="button"
-          class="site-button"
-          :class="{ 'account-action': statusFilter === option.value }"
-          :aria-pressed="statusFilter === option.value"
-          @click="filterByStatus(option.value)"
-        >
-          {{ option.label }}
-        </button>
+      <div class="catalog-filter-panel" role="search" aria-label="Фильтры мастеров">
+        <label class="catalog-search">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="10.5" cy="10.5" r="7" />
+            <path d="M16 16l5 5" />
+          </svg>
+          <input v-model="input" type="search" maxlength="255"
+            aria-label="Имя или фамилия" placeholder="Имя или фамилия" />
+        </label>
+
+        <div v-if="isAdmin" class="catalog-filters" role="group" aria-label="Статус мастера">
+          <button
+            v-for="option in statusOptions"
+            :key="option.value"
+            type="button"
+            class="site-button"
+            :class="{ 'account-action': statusFilter === option.value }"
+            :aria-pressed="statusFilter === option.value"
+            @click="filterByStatus(option.value)"
+          >
+            {{ option.label }}
+          </button>
+        </div>
       </div>
 
       <p v-if="isLoading" role="status">
@@ -367,6 +384,10 @@ onBeforeUnmount(() => {
 
       <p v-else-if="errorMessage" class="auth-error" role="alert">
         {{ errorMessage }}
+      </p>
+
+      <p v-else-if="search && !filteredMasters.length" role="status">
+        Мастера не найдены. Попробуйте изменить запрос.
       </p>
 
       <p v-else-if="masters.length === 0">

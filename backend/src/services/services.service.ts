@@ -1,3 +1,4 @@
+import { containsPattern } from '../common/catalog-search.js';
 
 import {
     BadRequestException,
@@ -60,6 +61,10 @@ export class ServicesService {
         }
 
         const where: WhereOptions = {};
+        const search = query.search?.trim();
+        if (search) {
+            where.name = { [Op.like]: containsPattern(search) };
+        }
 
         const effectiveStatus = status ?? Status.ACTIVE;
 

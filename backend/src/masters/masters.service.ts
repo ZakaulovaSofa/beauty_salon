@@ -1,3 +1,4 @@
+import { containsPattern } from '../common/catalog-search.js';
 
 import {
     BadRequestException,
@@ -127,6 +128,7 @@ export class MastersService {
                 : { id: { [Op.in]: masterIds } }),
         };
 
+        const terms = query.search?.trim().split(/\s+/).filter(Boolean) ?? [];
         const masters = await this.masters.findAll({
             attributes: MASTER_RESPONSE_ATTRIBUTES,
             where,
@@ -136,9 +138,15 @@ export class MastersService {
                     as: 'user',
                     attributes: ['firstName', 'lastName'],
                     required: true,
-                    ...(isAdmin ? {} : {
-                        where: { role: Role.MASTER },
-                    }),
+                    where: {
+                        ...(isAdmin ? {} : { role: Role.MASTER }),
+                        [Op.and]: terms.map(term => ({
+                            [Op.or]: [
+                                { firstName: { [Op.like]: containsPattern(term) } },
+                                { lastName: { [Op.like]: containsPattern(term) } },
+                            ],
+                        })),
+                    },
                 },
             ],
             order: [['id', 'ASC']],

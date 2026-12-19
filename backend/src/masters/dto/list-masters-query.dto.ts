@@ -1,3 +1,4 @@
+import { CatalogSearchDto } from '../../common/catalog-search.js';
 
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
@@ -26,7 +27,7 @@ function ToQueryInteger() {
     );
 }
 
-export class ListMastersQueryDto {
+export class ListMastersQueryDto extends CatalogSearchDto {
     @ApiPropertyOptional({
         type: 'integer',
         minimum: 1,

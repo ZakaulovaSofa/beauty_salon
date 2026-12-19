@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { fetchAllServices } from '../../api/services'
-import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import type { ApiService, Service } from '../../types'
 import { apiRequest, ApiError } from '../../api/http'
 
+import { useCatalogSearch } from '../useCatalogSearch'
 import CatalogPagination from '../CatalogPagination.vue'
 import ServiceRow from './ServiceRow.vue'
 
+const { input, search } = useCatalogSearch()
 const props = defineProps<{
   isAdmin: boolean
   isMaster: boolean
@@ -58,20 +60,25 @@ function mapApiService(service: ApiService): Service {
   }
 }
 
-async function loadServices() {
+async function loadServices(query: string, signal: AbortSignal) {
   isLoading.value = true
   errorMessage.value = ''
 
   try {
-    const response = await fetchAllServices(props.isAdmin ? { status: 'all' } : {})
+    const filters: Record<string, string> = {}
+    if (props.isAdmin) filters.status = 'all'
+    if (query) filters.search = query
+    const response = await fetchAllServices(filters, signal)
+    if (signal.aborted) return
     services.value = response.map(mapApiService)
   } catch (error) {
+    if (signal.aborted) return
     errorMessage.value =
       error instanceof ApiError
         ? error.message
         : 'Не удалось загрузить список услуг.'
   } finally {
-    isLoading.value = false
+    if (!signal.aborted) isLoading.value = false
   }
 }
 
@@ -155,7 +162,11 @@ async function saveService() {
     })
 
     updateServiceInList(mapApiService(response))
+    if (isEditing && search.value) {
+      refreshServices.value++
+    }
     if (!isEditing) {
+      input.value = ''
       if (statusFilter.value !== response.status) statusFilter.value = 'all'
       const index = filteredServices.value.findIndex(service => service.id === response.id)
       if (index >= 0) currentPage.value = Math.floor(index / pageSize) + 1
@@ -249,29 +260,37 @@ watch(totalPages, total => {
 const retryMine = ref(0)
 
 watch(
-  [() => props.isMaster ? props.masterId : null, retryMine],
-  async ([id], previous, onCleanup) => {
+  [() => props.isMaster ? props.masterId : null, retryMine, search],
+  async ([id, , query], previous, onCleanup) => {
     if (id !== previous[0]) mineOnly.value = false
     myServices.value = []
     assignmentError.value = false
     loadingMine.value = id !== null
     if (id === null) return
 
-    let stale = false
-    onCleanup(() => { stale = true })
+    const controller = new AbortController()
+    onCleanup(() => controller.abort())
     try {
-      const result = await fetchAllServices({ master_id: String(id) })
-      if (!stale) myServices.value = result.map(mapApiService)
+      const filters: Record<string, string> = { master_id: String(id) }
+      if (query) filters.search = query
+      const result = await fetchAllServices(filters, controller.signal)
+      if (!controller.signal.aborted) myServices.value = result.map(mapApiService)
     } catch {
-      if (!stale) assignmentError.value = true
+      if (!controller.signal.aborted) assignmentError.value = true
     } finally {
-      if (!stale) loadingMine.value = false
+      if (!controller.signal.aborted) loadingMine.value = false
     }
   },
   { immediate: true },
 )
 
-onMounted(loadServices)
+const refreshServices = ref(0)
+watch([search, refreshServices], ([query], [previous], onCleanup) => {
+  if (query !== previous) currentPage.value = 1
+  const controller = new AbortController()
+  onCleanup(() => controller.abort())
+  void loadServices(query, controller.signal)
+}, { immediate: true })
 </script>
 
 <template>
@@ -282,31 +301,43 @@ onMounted(loadServices)
     </button>
   </div>
 
-  <div v-if="isAdmin" class="catalog-filters" role="group" aria-label="Статус услуги">
+  <div class="catalog-filter-panel" role="search" aria-label="Фильтры услуг">
+    <label class="catalog-search">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="10.5" cy="10.5" r="7" />
+        <path d="M16 16l5 5" />
+      </svg>
+      <input v-model="input" type="search" maxlength="255"
+        aria-label="Название услуги" placeholder="Название услуги" />
+    </label>
+
+    <div v-if="isAdmin" class="catalog-filters" role="group" aria-label="Статус услуги">
+      <button
+        v-for="option in statusOptions"
+        :key="option.value"
+        type="button"
+        class="site-button"
+        :class="{ 'account-action': statusFilter === option.value }"
+        :aria-pressed="statusFilter === option.value"
+        @click="statusFilter = option.value"
+      >
+        {{ option.label }}
+      </button>
+    </div>
+
     <button
-      v-for="option in statusOptions"
-      :key="option.value"
+      v-if="isMaster && masterId !== null"
       type="button"
-      class="site-button"
-      :class="{ 'account-action': statusFilter === option.value }"
-      :aria-pressed="statusFilter === option.value"
-      @click="statusFilter = option.value"
+      class="mine-switch"
+      role="switch"
+      :aria-checked="mineOnly"
+      @click="mineOnly = !mineOnly"
     >
-      {{ option.label }}
+      <span aria-hidden="true"></span>
+      Мои услуги
     </button>
   </div>
-
-  <button
-    v-if="isMaster && masterId !== null"
-    type="button"
-    class="mine-switch"
-    role="switch"
-    :aria-checked="mineOnly"
-    @click="mineOnly = !mineOnly"
-  >
-    <span aria-hidden="true"></span>
-    Мои услуги
-  </button>
 
   <div
     v-if="isAdmin && isFormVisible"
@@ -405,6 +436,10 @@ onMounted(loadServices)
       @book="emit('book', $event)"
     />
   </div>
+  <p v-else-if="search && (!mineOnly || !assignmentError)" class="services-empty" role="status">
+    Услуги не найдены. Попробуйте изменить запрос.
+  </p>
+
   <p v-else-if="isAdmin && statusFilter !== 'all'" class="services-empty" role="status">
     Услуг с таким статусом нет.
   </p>

@@ -797,11 +797,61 @@ a {
   margin: 0;
 }
 
+.catalog-filter-panel {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px 20px;
+  margin-bottom: 24px;
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: var(--pale-green);
+}
+
+.catalog-search {
+  position: relative;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.catalog-search svg {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #52705b;
+  pointer-events: none;
+}
+
+.catalog-search input {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px 10px 44px;
+  background: white;
+  border: 1px solid #bdd4c2;
+  border-radius: 10px;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.catalog-search input:focus {
+  outline: 2px solid #397a43;
+  outline-offset: 2px;
+}
+
 .catalog-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 24px;
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .catalog-filter-panel { padding: 14px; }
+  .catalog-search { flex-basis: 100%; }
+  .catalog-filters { width: 100%; gap: 6px; }
+  .catalog-filters .site-button { flex: 1 1 auto; padding-inline: 8px; font-size: 14px; }
 }
 
 .masters-list {
