@@ -52,6 +52,10 @@ const appointments = ref<Appointment[]>([])
 // Сохраняем открытые каталоги вместе с пагинацией и позицией прокрутки.
 const previousViews = ref<Array<{ page: string; scroll: number; selecting: boolean }>>([])
 let selectionRequest = 0
+let returnToBooking = false
+const bookingAuthDialog = ref<HTMLDialogElement | null>(null)
+
+watch(bookingAuthDialog, dialog => dialog?.showModal(), { flush: 'post' })
 
 function keepView(page: string) {
   return currentPage.value === page || previousViews.value.some(view => view.page === page)
@@ -77,6 +81,7 @@ function goBack() {
   const view = previousViews.value.pop()
   if (!view) return
   selectionRequest++
+  returnToBooking = false
   currentPage.value = view.page
   isSelectingMaster.value = view.selecting
   selectedBookingMaster.value = null
@@ -132,6 +137,16 @@ function setAuthenticatedUser(user: ApiMeResponse) {
 }
 
 function openPage(page: string) {
+  // При переключении между входом и регистрацией сохраняем выбор и историю каталога.
+  if ((currentPage.value === 'booking' && !isAuthenticated.value || returnToBooking)
+      && (page === 'login' || page === 'register')) {
+    returnToBooking = true
+    currentPage.value = page
+    void nextTick(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+    return
+  }
+
+  returnToBooking = false
   selectionRequest++
   previousViews.value = []
   isSelectingMaster.value = false
@@ -173,6 +188,12 @@ function openPage(page: string) {
 
 function loginUser(user: ApiMeResponse) {
   setAuthenticatedUser(user)
+  if (returnToBooking && user.role === 'client' && selectedBookingMaster.value && selectedBookingService.value) {
+    returnToBooking = false
+    currentPage.value = 'booking'
+    void nextTick(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+    return
+  }
   openPage('home')
 }
 
@@ -387,6 +408,25 @@ onMounted(async () => {
     <ForbiddenPage v-else-if="currentPage === 'forbidden'" />
     <NotFoundPage v-else-if="currentPage === 'not-found'" />
 
+    <dialog
+      v-if="currentPage === 'booking' && !isAuthenticated"
+      ref="bookingAuthDialog"
+      class="booking-confirmation booking-auth"
+      aria-labelledby="booking-auth-title"
+      @cancel.prevent="goBack"
+    >
+      <button class="booking-auth-close" type="button" aria-label="Закрыть" @click="goBack">×</button>
+      <h2 id="booking-auth-title">Войдите в систему, чтобы записаться на услугу</h2>
+      <div class="booking-confirmation-actions">
+        <button type="button" class="site-button account-action" autofocus @click="openPage('login')">
+          Войти
+        </button>
+        <button type="button" class="site-button" @click="openPage('register')">
+          Зарегистрироваться
+        </button>
+      </div>
+    </dialog>
+
     <AppFooter
       v-if="currentPage !== 'forbidden' && currentPage !== 'not-found'"
     />
@@ -395,6 +435,27 @@ onMounted(async () => {
 
 
 <style scoped>
+.booking-auth h2 { padding-right: 28px; }
+.booking-auth .booking-confirmation-actions { margin-top: 24px; }
+.booking-auth .booking-confirmation-actions button { flex-basis: auto; }
+.booking-auth-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #204e2e;
+  font-size: 24px;
+  cursor: pointer;
+}
+.booking-auth-close:hover { background: var(--pale-green); }
+@media (max-width: 480px) {
+  .booking-auth .booking-confirmation-actions button { flex-basis: 100%; }
+}
+
 .page-back {
   width: min(86%, 1200px);
   margin: 24px auto 0;
